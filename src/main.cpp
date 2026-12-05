@@ -1,0 +1,66 @@
+#include "lexer/lexer.h"
+#include "source_span.h"
+
+#include <llvm/ADT/StringRef.h>
+#include <llvm/Support/CommandLine.h>
+#include <llvm/Support/Error.h>
+#include <llvm/Support/MemoryBuffer.h>
+#include <llvm/Support/SourceMgr.h>
+#include <llvm/Support/WithColor.h>
+#include <llvm/Support/raw_ostream.h>
+
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+void printSourceError(const llvm::SourceMgr& sources, llvm::StringRef input,
+                      cflat::SourceSpan span, llvm::StringRef message) {
+    const auto begin = llvm::SMLoc::getFromPointer(input.data() + span.begin);
+    const auto end = llvm::SMLoc::getFromPointer(input.data() + span.end());
+    sources.PrintMessage(begin, llvm::SourceMgr::DK_Error, message,
+                         {{begin, end}});
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+    llvm::cl::OptionCategory options("cflat options");
+    llvm::cl::opt<std::string> sourcePath(
+        llvm::cl::Positional,
+        llvm::cl::Required,
+        llvm::cl::desc("<source-file>"),
+        llvm::cl::cat(options));
+    llvm::cl::opt<bool> dumpTokens(
+        "dump-tokens", llvm::cl::desc("Print lexer tokens"),
+        llvm::cl::cat(options));
+    llvm::cl::HideUnrelatedOptions(options);
+    llvm::cl::ParseCommandLineOptions(argc, argv, "C Flat compiler\n");
+
+    const std::string& path = sourcePath.getValue();
+    auto source = llvm::MemoryBuffer::getFile(path);
+    if (!source) {
+        llvm::WithColor::error()
+            << path << ": " << source.getError().message() << '\n';
+        return 1;
+    }
+
+    const auto input = (*source)->getBuffer();
+    llvm::SourceMgr sources;
+    sources.AddNewSourceBuffer(std::move(*source), llvm::SMLoc());
+
+    // Scan
+    llvm::Expected<std::vector<cflat::lex::Token>> tokens =
+        cflat::lex::scan(input);
+    if (!tokens) {
+        llvm::handleAllErrors(
+            tokens.takeError(), [&](const cflat::lex::LexError& error) {
+                printSourceError(sources, input, error.span, error.message());
+            });
+        return 1;
+    }
+    if (dumpTokens)
+        cflat::lex::dumpTokens(*tokens, llvm::outs());
+    return 0;
+}

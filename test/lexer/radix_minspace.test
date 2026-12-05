@@ -1,0 +1,2 @@
+# RUN: %cflat --dump-tokens "%S/inputs/radix_minspace.cf" | \
+# RUN:   diff -u "%S/inputs/radix.tokens" -

@@ -18,9 +18,27 @@ add_subdirectory(tools/cflat-tblgen)
 
 set(cflat_grammar "${PROJECT_SOURCE_DIR}/data/cflat.td")
 
+function(cflat_tablegen output mode input)
+    add_custom_command(
+        OUTPUT "${output}"
+        COMMAND cflat-tblgen "${mode}" -o "${output}" "${input}"
+        DEPENDS cflat-tblgen "${input}"
+        VERBATIM
+    )
+endfunction()
+
+add_subdirectory(src/lexer)
+
+# cflat binary
+add_executable(cflat src/main.cpp)
+target_link_libraries(cflat PRIVATE
+    cflat_lexer
+)
+
 # Correctness tests
 option(BUILD_TESTING "Build cflat tests" OFF)
 include(CTest)
 if(BUILD_TESTING)
     add_subdirectory(unittests)
+    add_subdirectory(test)
 endif()

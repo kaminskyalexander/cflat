@@ -1,0 +1,323 @@
+Int
+Identifier abs
+LParen
+Int
+Identifier x
+RParen
+LBrace
+Int
+Identifier result
+Assign
+Number 0
+Semi
+If
+LParen
+Identifier x
+Less
+Number 0
+RParen
+LBrace
+Identifier result
+Assign
+Number 0
+Minus
+Identifier x
+Semi
+RBrace
+Else
+LBrace
+Identifier result
+Assign
+Identifier x
+Semi
+RBrace
+Return
+Identifier result
+Semi
+RBrace
+Int
+Identifier tieBreak
+LParen
+Int
+Identifier a
+Comma
+Int
+Identifier b
+RParen
+LBrace
+Int
+Identifier result
+Assign
+Number 0
+Semi
+If
+LParen
+Identifier abs
+LParen
+Identifier a
+RParen
+Greater
+Identifier abs
+LParen
+Identifier b
+RParen
+RParen
+LBrace
+Identifier result
+Assign
+Identifier b
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier abs
+LParen
+Identifier a
+RParen
+Less
+Identifier abs
+LParen
+Identifier b
+RParen
+RParen
+LBrace
+Identifier result
+Assign
+Identifier a
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier a
+Less
+Identifier b
+RParen
+LBrace
+Identifier result
+Assign
+Identifier a
+Semi
+RBrace
+Else
+LBrace
+Identifier result
+Assign
+Identifier b
+Semi
+RBrace
+RBrace
+RBrace
+Return
+Identifier result
+Semi
+RBrace
+Int
+Identifier entry
+LParen
+Int
+Star
+Identifier begin
+Comma
+Int
+Identifier size
+RParen
+LBrace
+Int
+Identifier i
+Assign
+Number 0
+Semi
+Int
+Identifier currentMaxValue
+Assign
+Number 0
+Semi
+Int
+Identifier currentMaxCount
+Assign
+Number 0
+Semi
+Int
+Star
+Identifier counts
+Assign
+Null
+Semi
+Identifier counts
+Assign
+Identifier alloc
+LParen
+Number 483
+RParen
+Semi
+While
+LParen
+Identifier i
+Less
+Number 483
+RParen
+LBrace
+Star
+LParen
+Identifier counts
+Plus
+Identifier i
+RParen
+Assign
+Number 0
+Semi
+Identifier i
+Assign
+Identifier i
+Plus
+Number 1
+Semi
+RBrace
+Identifier i
+Assign
+Number 0
+Semi
+While
+LParen
+Identifier i
+Less
+Identifier size
+RParen
+LBrace
+Star
+LParen
+Identifier counts
+Plus
+Number 241
+Plus
+Star
+LParen
+Identifier begin
+Plus
+Identifier i
+RParen
+RParen
+Assign
+Star
+LParen
+Identifier counts
+Plus
+Number 241
+Plus
+Star
+LParen
+Identifier begin
+Plus
+Identifier i
+RParen
+RParen
+Plus
+Number 1
+Semi
+Identifier i
+Assign
+Identifier i
+Plus
+Number 1
+Semi
+RBrace
+Identifier currentMaxValue
+Assign
+Number 0
+Minus
+Number 241
+Semi
+Identifier currentMaxCount
+Assign
+Star
+Identifier counts
+Semi
+Identifier i
+Assign
+Number 0
+Minus
+Number 240
+Semi
+While
+LParen
+Identifier i
+LessEqual
+Number 241
+RParen
+LBrace
+If
+LParen
+Identifier currentMaxCount
+Equal
+Star
+LParen
+Identifier counts
+Plus
+Number 241
+Plus
+Identifier i
+RParen
+RParen
+LBrace
+Identifier currentMaxValue
+Assign
+Identifier tieBreak
+LParen
+Identifier currentMaxValue
+Comma
+Identifier i
+RParen
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier currentMaxCount
+Less
+Star
+LParen
+Identifier counts
+Plus
+Number 241
+Plus
+Identifier i
+RParen
+RParen
+LBrace
+Identifier currentMaxCount
+Assign
+Star
+LParen
+Identifier counts
+Plus
+Number 241
+Plus
+Identifier i
+RParen
+Semi
+Identifier currentMaxValue
+Assign
+Identifier i
+Semi
+RBrace
+Else
+LBrace
+RBrace
+RBrace
+Identifier i
+Assign
+Identifier i
+Plus
+Number 1
+Semi
+RBrace
+Return
+Identifier currentMaxValue
+Semi
+RBrace
+End

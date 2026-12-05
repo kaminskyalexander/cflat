@@ -1,0 +1,207 @@
+Int
+Identifier putdigit
+LParen
+Int
+Identifier digit
+RParen
+LBrace
+If
+LParen
+Identifier digit
+Less
+Number 10
+RParen
+LBrace
+Identifier putchar
+LParen
+Number 48
+Plus
+Identifier digit
+RParen
+Semi
+RBrace
+Else
+LBrace
+Identifier putchar
+LParen
+Number 65
+Plus
+Identifier digit
+Minus
+Number 10
+RParen
+Semi
+RBrace
+Return
+Number 0
+Semi
+RBrace
+Int
+Identifier printPositiveNumber
+LParen
+Int
+Identifier number
+Comma
+Int
+Identifier radix
+RParen
+LBrace
+Int
+Identifier status
+Assign
+Number 0
+Semi
+Int
+Identifier rest
+Assign
+Number 0
+Semi
+Int
+Identifier digit
+Assign
+Number 0
+Semi
+Identifier rest
+Assign
+Identifier number
+Semi
+If
+LParen
+Identifier rest
+NotEqual
+Number 0
+RParen
+LBrace
+Identifier digit
+Assign
+Identifier rest
+Percent
+Identifier radix
+Semi
+Identifier rest
+Assign
+Identifier rest
+Slash
+Identifier radix
+Semi
+Identifier status
+Assign
+Identifier printPositiveNumber
+LParen
+Identifier rest
+Comma
+Identifier radix
+RParen
+Semi
+Identifier status
+Assign
+Identifier putdigit
+LParen
+Identifier digit
+RParen
+Semi
+RBrace
+Else
+LBrace
+RBrace
+Return
+Identifier status
+Semi
+RBrace
+Int
+Identifier entry
+LParen
+Int
+Identifier number
+Comma
+Int
+Identifier radix
+RParen
+LBrace
+Int
+Identifier status
+Assign
+Number 0
+Semi
+If
+LParen
+Identifier number
+Less
+Number 0
+RParen
+LBrace
+Identifier status
+Assign
+Number 1
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier radix
+LessEqual
+Number 1
+RParen
+LBrace
+Identifier status
+Assign
+Number 2
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier radix
+GreaterEqual
+Number 37
+RParen
+LBrace
+Identifier status
+Assign
+Number 2
+Semi
+RBrace
+Else
+LBrace
+If
+LParen
+Identifier number
+Equal
+Number 0
+RParen
+LBrace
+Identifier status
+Assign
+Identifier putdigit
+LParen
+Number 0
+RParen
+Semi
+RBrace
+Else
+LBrace
+Identifier status
+Assign
+Identifier printPositiveNumber
+LParen
+Identifier number
+Comma
+Identifier radix
+RParen
+Semi
+RBrace
+Identifier putchar
+LParen
+Number 10
+RParen
+Semi
+RBrace
+RBrace
+RBrace
+Return
+Identifier status
+Semi
+RBrace
+End

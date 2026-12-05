@@ -1,0 +1,8 @@
+2147483648
+
+// RUN: not %cflat --dump-tokens "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       integer_overflow.cf:1:1: error: integer literal exceeds 2147483647
+// CHECK-NEXT:  {{^}}2147483648{{$}}
+// CHECK-NEXT:  {{^}}^~~~~~~~~~{{$}}

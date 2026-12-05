@@ -1,0 +1,2 @@
+# RUN: %cflat --dump-tokens "%S/inputs/practice.cf" | \
+# RUN:   diff -u "%S/inputs/practice.tokens" -

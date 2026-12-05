@@ -1,6 +1,10 @@
 find_package(GTest CONFIG REQUIRED)
 include(GoogleTest)
 
+add_executable(cflat_lexer_tests lexer/lexer_test.cpp)
+target_link_libraries(cflat_lexer_tests PRIVATE cflat_lexer GTest::gtest_main)
+gtest_discover_tests(cflat_lexer_tests PROPERTIES LABELS lexer)
+
 add_executable(cflat_tblgen_tests tblgen/tblgen_test.cpp)
 target_link_libraries(cflat_tblgen_tests PRIVATE cflat_tblgen GTest::gtest_main)
 target_compile_definitions(cflat_tblgen_tests PRIVATE

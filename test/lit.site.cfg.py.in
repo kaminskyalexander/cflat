@@ -1,0 +1,4 @@
+config.cflat = r"$<TARGET_FILE:cflat>"
+config.filecheck = r"@FILECHECK_EXECUTABLE@"
+
+lit_config.load_config(config, r"@CMAKE_CURRENT_SOURCE_DIR@/lit.cfg.py")
