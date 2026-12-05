@@ -42,3 +42,9 @@ if(BUILD_TESTING)
     add_subdirectory(unittests)
     add_subdirectory(test)
 endif()
+
+# Benchmark tests
+option(CFLAT_BUILD_BENCHMARKS "Build cflat benchmarks" OFF)
+if(CFLAT_BUILD_BENCHMARKS)
+    add_subdirectory(benchmarks)
+endif()
