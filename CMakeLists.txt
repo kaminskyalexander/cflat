@@ -28,6 +28,7 @@ function(cflat_tablegen output mode input)
 endfunction()
 
 add_subdirectory(src/lexer)
+add_subdirectory(src/ast)
 
 # cflat binary
 add_executable(cflat src/main.cpp)
