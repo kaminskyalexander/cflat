@@ -1,0 +1,8 @@
+int main() { int x = 1; +x = 0; return x; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       assign_to_unary_plus.cf:1:25: error: left side of assignment is not assignable
+// CHECK-NEXT:  {{^}}int main() { int x = 1; +x = 0; return x; }{{$}}
+// CHECK-NEXT:  {{^}}                        ^~{{$}}

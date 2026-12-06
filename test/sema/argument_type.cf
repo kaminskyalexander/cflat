@@ -1,0 +1,13 @@
+int read(int n, int* p) { return *(p + n); }
+int main() {
+    return read(0, 123);
+}
+
+// RUN: not %cflat "%s" > "%t.out" 2> "%t.err"
+// RUN: FileCheck --strict-whitespace "%s" < "%t.err"
+// RUN: FileCheck --allow-empty --check-prefix=OUT "%s" < "%t.out"
+
+// CHECK:       argument_type.cf:3:20: error: argument 2 to 'read' requires 'int*', got 'int'
+// CHECK-NEXT:  {{^}}    return read(0, 123);{{$}}
+// CHECK-NEXT:  {{^}}                   ^~~{{$}}
+// OUT-NOT:     {{.}}

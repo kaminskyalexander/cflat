@@ -1,0 +1,8 @@
+int f() { return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       missing_main.cf:1:22: error: missing entry point 'main'
+// CHECK-NEXT:  {{^}}int f() { return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                     ^{{$}}

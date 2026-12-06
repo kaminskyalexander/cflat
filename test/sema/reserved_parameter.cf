@@ -1,0 +1,8 @@
+int f(int free) { return free; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       reserved_parameter.cf:1:11: error: 'free' is reserved for a built-in function
+// CHECK-NEXT:  {{^}}int f(int free) { return free; }{{$}}
+// CHECK-NEXT:  {{^}}          ^~~~{{$}}

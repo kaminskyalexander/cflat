@@ -1,0 +1,8 @@
+int main() { return -NULL; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       negate_ptr.cf:1:22: error: unary '-' requires 'int', got 'int*'
+// CHECK-NEXT:  {{^}}int main() { return -NULL; }{{$}}
+// CHECK-NEXT:  {{^}}                     ^~~~{{$}}

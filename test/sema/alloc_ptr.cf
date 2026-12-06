@@ -1,0 +1,8 @@
+int main() { alloc(NULL); return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       alloc_ptr.cf:1:20: error: argument 1 to 'alloc' requires 'int', got 'int*'
+// CHECK-NEXT:  {{^}}int main() { alloc(NULL); return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                   ^~~~{{$}}

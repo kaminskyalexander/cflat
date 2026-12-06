@@ -1,0 +1,8 @@
+int main() { &1; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       address_of_literal.cf:1:15: error: '&' requires an assignable 'int'
+// CHECK-NEXT:  {{^}}int main() { &1; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}              ^{{$}}

@@ -1,0 +1,8 @@
+int main() { free(0); return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       free_integer.cf:1:19: error: argument 1 to 'free' requires 'int*', got 'int'
+// CHECK-NEXT:  {{^}}int main() { free(0); return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                  ^{{$}}

@@ -1,6 +1,7 @@
 #include "ast/ast.h"
 #include "lexer/lexer.h"
 #include "parser/parser.h"
+#include "sema/sema.h"
 #include "source_span.h"
 
 #include <llvm/ADT/StringRef.h>
@@ -40,6 +41,12 @@ int main(int argc, char* argv[]) {
     llvm::cl::opt<bool> dumpAST(
         "dump-ast", llvm::cl::desc("Print the AST"),
         llvm::cl::cat(options));
+    llvm::cl::opt<bool> dumpCheckedAST(
+        "dump-checked-ast", llvm::cl::desc("Print the AST after type checking"),
+        llvm::cl::cat(options));
+    llvm::cl::opt<bool> checkOnly(
+        "check", llvm::cl::desc("Stop after semantic analysis"),
+        llvm::cl::cat(options));
     llvm::cl::HideUnrelatedOptions(options);
     llvm::cl::ParseCommandLineOptions(argc, argv, "C Flat compiler\n");
 
@@ -67,7 +74,7 @@ int main(int argc, char* argv[]) {
     }
     if (dumpTokens) {
         cflat::lex::dumpTokens(*tokens, llvm::outs());
-        if (!dumpAST)
+        if (!dumpAST && !dumpCheckedAST)
             return 0;
     }
 
@@ -82,7 +89,26 @@ int main(int argc, char* argv[]) {
             std::move(remaining), llvm::errs(), "cflat: ");
         return 1;
     }
-    if (dumpAST)
+    if (dumpAST) {
         cflat::ast::dump(*program, llvm::outs());
+        if (!dumpCheckedAST)
+            return 0;
+    }
+
+    // Semantic analysis
+    llvm::Expected<cflat::sema::Analysis> analysis =
+        cflat::sema::analyze(*program);
+    if (!analysis) {
+        llvm::handleAllErrors(
+            analysis.takeError(), [&](const cflat::sema::SemaError& error) {
+                printSourceError(sources, input, error.span, error.message());
+            });
+        return 1;
+    }
+
+    if (dumpCheckedAST) {
+        cflat::ast::dump(*program, llvm::outs());
+        return 0;
+    }
     return 0;
 }

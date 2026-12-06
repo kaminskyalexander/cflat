@@ -1,0 +1,8 @@
+int main() { int main = 0; return main(); }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       shadowed_function.cf:1:35: error: variable 'main' is not callable
+// CHECK-NEXT:  {{^}}int main() { int main = 0; return main(); }{{$}}
+// CHECK-NEXT:  {{^}}                                  ^~~~{{$}}

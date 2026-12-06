@@ -1,0 +1,28 @@
+// RUN: %cflat --check "%s"
+
+int sum(int* p, int n) {
+    int result = 0;
+    if (n > 0) {
+        result = *p + sum(1 + p, n - 1);
+    }
+    return result;
+}
+
+int main(void) {
+    int* p = alloc(2);
+    int i = 0;
+    int* end = NULL;
+    if (p != NULL) {
+        end = p + 2;
+        while (p + i < end) {
+            (*(p + i)) = -+getchar();
+            (i) = i + 1;
+        }
+        println(sum(&*p, end - p));
+        putchar(*(end - 1));
+        free(p);
+    } else {
+        println(0);
+    }
+    return (i * 4 / 2) % 3;
+}

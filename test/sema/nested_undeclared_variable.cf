@@ -1,0 +1,13 @@
+int main() {
+    if (1 < 2) {} else {
+        while (1 == 2) { x; }
+    }
+    return 0;
+}
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       nested_undeclared_variable.cf:3:26: error: undeclared variable 'x'
+// CHECK-NEXT:  {{^}}        while (1 == 2) { x; }{{$}}
+// CHECK-NEXT:  {{^}}                         ^{{$}}

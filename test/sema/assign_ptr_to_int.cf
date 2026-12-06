@@ -1,0 +1,8 @@
+int main() { int x = 0; x = NULL; return x; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       assign_ptr_to_int.cf:1:29: error: assignment requires 'int', got 'int*'
+// CHECK-NEXT:  {{^}}int main() { int x = 0; x = NULL; return x; }{{$}}
+// CHECK-NEXT:  {{^}}                            ^~~~{{$}}

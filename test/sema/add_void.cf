@@ -1,0 +1,8 @@
+int main() { println(1) + 1; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       add_void.cf:1:14: error: invalid operands to '+': 'void' and 'int'
+// CHECK-NEXT:  {{^}}int main() { println(1) + 1; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}             ^~~~~~~~~~~~~~{{$}}

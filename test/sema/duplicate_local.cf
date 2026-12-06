@@ -1,0 +1,14 @@
+int f(int n) {
+    int n = 0;
+    return n;
+}
+int main() { return f(1); }
+
+// RUN: not %cflat "%s" > "%t.out" 2> "%t.err"
+// RUN: FileCheck --strict-whitespace "%s" < "%t.err"
+// RUN: FileCheck --allow-empty --check-prefix=OUT "%s" < "%t.out"
+
+// CHECK:       duplicate_local.cf:2:9: error: redefinition of variable 'n'
+// CHECK-NEXT:  {{^}}    int n = 0;{{$}}
+// CHECK-NEXT:  {{^}}        ^{{$}}
+// OUT-NOT:     {{.}}

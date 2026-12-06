@@ -1,0 +1,8 @@
+int alloc() { return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       reserved_function.cf:1:5: error: 'alloc' is reserved for a built-in function
+// CHECK-NEXT:  {{^}}int alloc() { return 0; }{{$}}
+// CHECK-NEXT:  {{^}}    ^~~~~{{$}}

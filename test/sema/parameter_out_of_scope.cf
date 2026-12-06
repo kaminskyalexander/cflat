@@ -1,0 +1,9 @@
+int f(int x) { return x; }
+int main() { return x; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       parameter_out_of_scope.cf:2:21: error: undeclared variable 'x'
+// CHECK-NEXT:  {{^}}int main() { return x; }{{$}}
+// CHECK-NEXT:  {{^}}                    ^{{$}}

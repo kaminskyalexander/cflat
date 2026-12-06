@@ -1,0 +1,8 @@
+int main() { return getchar(1); }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       extra_argument.cf:1:21: error: wrong number of arguments to 'getchar': expected 0, got 1
+// CHECK-NEXT:  {{^}}int main() { return getchar(1); }{{$}}
+// CHECK-NEXT:  {{^}}                    ^~~~~~~{{$}}

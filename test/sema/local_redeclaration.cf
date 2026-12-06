@@ -1,0 +1,8 @@
+int main() { int x = 0; int x = 1; return x; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       local_redeclaration.cf:1:29: error: redefinition of variable 'x'
+// CHECK-NEXT:  {{^}}int main() { int x = 0; int x = 1; return x; }{{$}}
+// CHECK-NEXT:  {{^}}                            ^{{$}}

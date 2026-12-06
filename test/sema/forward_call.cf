@@ -1,0 +1,11 @@
+int main() { return later(); }
+int later() { return 0; }
+
+// RUN: not %cflat "%s" > "%t.out" 2> "%t.err"
+// RUN: FileCheck --strict-whitespace "%s" < "%t.err"
+// RUN: FileCheck --allow-empty --check-prefix=OUT "%s" < "%t.out"
+
+// CHECK:       forward_call.cf:1:21: error: undeclared function 'later'
+// CHECK-NEXT:  {{^}}int main() { return later(); }{{$}}
+// CHECK-NEXT:  {{^}}                    ^~~~~{{$}}
+// OUT-NOT:     {{.}}

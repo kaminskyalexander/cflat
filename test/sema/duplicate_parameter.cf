@@ -1,0 +1,8 @@
+int f(int x, int* x) { return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       duplicate_parameter.cf:1:19: error: redefinition of variable 'x'
+// CHECK-NEXT:  {{^}}int f(int x, int* x) { return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                  ^{{$}}

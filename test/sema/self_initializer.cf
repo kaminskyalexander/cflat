@@ -1,0 +1,8 @@
+int main() { int x = x; return x; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       self_initializer.cf:1:22: error: undeclared variable 'x'
+// CHECK-NEXT:  {{^}}int main() { int x = x; return x; }{{$}}
+// CHECK-NEXT:  {{^}}                     ^{{$}}

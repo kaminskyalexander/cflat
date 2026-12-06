@@ -1,0 +1,8 @@
+int main() { return putchar(println(1)); }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       void_argument.cf:1:29: error: argument 1 to 'putchar' requires 'int', got 'void'
+// CHECK-NEXT:  {{^}}int main() { return putchar(println(1)); }{{$}}
+// CHECK-NEXT:  {{^}}                            ^~~~~~~~~~{{$}}

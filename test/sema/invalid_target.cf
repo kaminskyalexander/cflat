@@ -1,0 +1,14 @@
+int main() {
+    int n = 0;
+    (n + 1) = 2;
+    return n;
+}
+
+// RUN: not %cflat "%s" > "%t.out" 2> "%t.err"
+// RUN: FileCheck --strict-whitespace "%s" < "%t.err"
+// RUN: FileCheck --allow-empty --check-prefix=OUT "%s" < "%t.out"
+
+// CHECK:       invalid_target.cf:3:6: error: left side of assignment is not assignable
+// CHECK-NEXT:  {{^}}    (n + 1) = 2;{{$}}
+// CHECK-NEXT:  {{^}}     ^~~~~{{$}}
+// OUT-NOT:     {{.}}

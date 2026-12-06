@@ -1,0 +1,8 @@
+int main() { int* p = 0; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       ptr_initializer.cf:1:23: error: initializer requires 'int*', got 'int'
+// CHECK-NEXT:  {{^}}int main() { int* p = 0; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                      ^{{$}}

@@ -1,0 +1,8 @@
+int main() { NULL + NULL; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       add_ptrs.cf:1:14: error: invalid operands to '+': 'int*' and 'int*'
+// CHECK-NEXT:  {{^}}int main() { NULL + NULL; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}             ^~~~~~~~~~~{{$}}

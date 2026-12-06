@@ -1,0 +1,8 @@
+int main(int n) { return n; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       main_parameters.cf:1:5: error: 'main' must take no parameters
+// CHECK-NEXT:  {{^}}int main(int n) { return n; }{{$}}
+// CHECK-NEXT:  {{^}}    ^~~~{{$}}

@@ -22,3 +22,9 @@ gtest_discover_tests(cflat_parser_tables_tests PROPERTIES LABELS tblgen)
 add_executable(cflat_parser_tests parser/ast_test.cpp)
 target_link_libraries(cflat_parser_tests PRIVATE cflat_parser GTest::gtest_main)
 gtest_discover_tests(cflat_parser_tests PROPERTIES LABELS parser)
+
+add_executable(cflat_sema_tests sema/sema_test.cpp)
+target_link_libraries(cflat_sema_tests PRIVATE
+    cflat_parser cflat_sema GTest::gtest_main
+)
+gtest_discover_tests(cflat_sema_tests PROPERTIES LABELS sema)

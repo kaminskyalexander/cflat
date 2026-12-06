@@ -30,11 +30,12 @@ endfunction()
 add_subdirectory(src/lexer)
 add_subdirectory(src/ast)
 add_subdirectory(src/parser)
+add_subdirectory(src/sema)
 
 # cflat binary
 add_executable(cflat src/main.cpp)
 target_link_libraries(cflat PRIVATE
-    cflat_lexer cflat_ast cflat_parser
+    cflat_lexer cflat_ast cflat_parser cflat_sema
 )
 
 # Correctness tests

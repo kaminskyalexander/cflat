@@ -1,0 +1,8 @@
+int main() { return *1; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       dereference_integer.cf:1:22: error: '*' requires 'int*', got 'int'
+// CHECK-NEXT:  {{^}}int main() { return *1; }{{$}}
+// CHECK-NEXT:  {{^}}                     ^{{$}}

@@ -1,0 +1,8 @@
+int main() { return main; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       function_as_variable.cf:1:21: error: function 'main' used as a variable
+// CHECK-NEXT:  {{^}}int main() { return main; }{{$}}
+// CHECK-NEXT:  {{^}}                    ^~~~{{$}}

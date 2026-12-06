@@ -1,0 +1,8 @@
+int main() { return free(NULL); }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       return_void.cf:1:21: error: return expression requires 'int', got 'void'
+// CHECK-NEXT:  {{^}}int main() { return free(NULL); }{{$}}
+// CHECK-NEXT:  {{^}}                    ^~~~~~~~~~{{$}}

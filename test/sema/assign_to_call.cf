@@ -1,0 +1,8 @@
+int main() { getchar() = 0; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       assign_to_call.cf:1:14: error: left side of assignment is not assignable
+// CHECK-NEXT:  {{^}}int main() { getchar() = 0; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}             ^~~~~~~~~{{$}}

@@ -1,0 +1,8 @@
+int main() { if (NULL == 0) {} return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       mixed_comparison.cf:1:26: error: comparison requires 'int*', got 'int'
+// CHECK-NEXT:  {{^}}int main() { if (NULL == 0) {} return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                         ^{{$}}

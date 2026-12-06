@@ -1,0 +1,8 @@
+int main() { int* p = NULL; &p; return 0; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       address_of_ptr.cf:1:30: error: '&' requires an assignable 'int'
+// CHECK-NEXT:  {{^}}int main() { int* p = NULL; &p; return 0; }{{$}}
+// CHECK-NEXT:  {{^}}                             ^{{$}}
