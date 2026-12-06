@@ -1,0 +1,6 @@
+# RUN: not %cflat "%S/inputs/radix_parse_error.cf" 2> "%t"
+# RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+# CHECK:        radix_parse_error.cf:14:36: error: unexpected token
+# CHECK-NEXT:   {{^}}int printPositiveNumber(int number int radix){{$}}
+# CHECK-NEXT:   {{^}}                                   ^~~{{$}}

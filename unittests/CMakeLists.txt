@@ -12,3 +12,13 @@ target_compile_definitions(cflat_tblgen_tests PRIVATE
     CFLAT_TBLGEN_INPUTS="${CMAKE_CURRENT_SOURCE_DIR}/tblgen/inputs"
 )
 gtest_discover_tests(cflat_tblgen_tests PROPERTIES LABELS tblgen)
+
+add_executable(cflat_parser_tables_tests parser/parser_tables_test.cpp)
+target_link_libraries(cflat_parser_tables_tests PRIVATE
+    cflat_parser_tables GTest::gtest_main
+)
+gtest_discover_tests(cflat_parser_tables_tests PROPERTIES LABELS tblgen)
+
+add_executable(cflat_parser_tests parser/ast_test.cpp)
+target_link_libraries(cflat_parser_tests PRIVATE cflat_parser GTest::gtest_main)
+gtest_discover_tests(cflat_parser_tests PROPERTIES LABELS parser)

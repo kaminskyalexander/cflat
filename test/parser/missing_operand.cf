@@ -1,0 +1,8 @@
+int main() { return x + ; }
+
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       missing_operand.cf:1:25: error: unexpected token
+// CHECK-NEXT:  {{^}}int main() { return x + ; }{{$}}
+// CHECK-NEXT:  {{^}}                        ^{{$}}

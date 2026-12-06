@@ -1,0 +1,40 @@
+// RUN: %cflat --dump-ast "%s" | FileCheck --match-full-lines "%s"
+
+int update(int* p, int x) {
+    *p = -+x;
+    return *p;
+}
+
+int main(void) {
+    int n = 1;
+    int* p = &n;
+    putchar(update(p, getchar()));
+    return n;
+}
+
+// CHECK:       Program
+// CHECK-NEXT:    Function update
+// CHECK-NEXT:      Parameter int* p
+// CHECK-NEXT:      Parameter int x
+// CHECK-NEXT:      Assignment
+// CHECK-NEXT:        Dereference
+// CHECK-NEXT:          Variable p
+// CHECK-NEXT:        Negate
+// CHECK-NEXT:          Positive
+// CHECK-NEXT:            Variable x
+// CHECK-NEXT:      Return
+// CHECK-NEXT:        Dereference
+// CHECK-NEXT:          Variable p
+// CHECK-NEXT:    Function main
+// CHECK-NEXT:      Decl int n
+// CHECK-NEXT:        Number 1
+// CHECK-NEXT:      Decl int* p
+// CHECK-NEXT:        AddressOf
+// CHECK-NEXT:          Variable n
+// CHECK-NEXT:      ExprStmt
+// CHECK-NEXT:        Call putchar
+// CHECK-NEXT:          Call update
+// CHECK-NEXT:            Variable p
+// CHECK-NEXT:            Call getchar
+// CHECK-NEXT:      Return
+// CHECK-NEXT:        Variable n

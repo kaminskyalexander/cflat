@@ -1,0 +1,8 @@
+// RUN: not %cflat "%s" 2> "%t"
+// RUN: FileCheck --strict-whitespace "%s" < "%t"
+
+// CHECK:       unexpected_eof.cf:[[#@LINE+5]]:1: error: unexpected end of input
+// CHECK-EMPTY:
+// CHECK-NEXT:  {{^}}^{{$}}
+
+int main(void) { return 42;

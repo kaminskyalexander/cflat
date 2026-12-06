@@ -1,0 +1,54 @@
+int putdigit(int digit)
+{
+    if (digit < 10)
+    {
+        putchar(48 + digit); // ASCII '0' = 48
+    }
+    else
+    {
+        putchar(65 + digit - 10); // ASCII 'A' = 65
+    }
+    return 0;
+}
+
+int printPositiveNumber(int number int radix)
+{
+    int status = 0;
+    int rest = 0;
+    int digit = 0;
+
+    rest = number;
+    if (rest != 0)
+    {
+        digit = rest % radix;
+        rest = rest / radix;
+        status = printPositiveNumber(rest, radix);
+        status = putdigit(digit);
+    }
+    else {}
+
+    return status;
+}
+
+int entry(int number, int radix)
+{
+    int status = 0;
+
+    if (number < 0) { status = 1; }
+    else { if (radix <= 1) { status = 2; }
+    else { if (radix >= 37) { status = 2; }
+    else
+    {
+        if (number == 0)
+        {
+            status = putdigit(0);
+        }
+        else
+        {
+            status = printPositiveNumber(number, radix);
+        }
+        putchar(10); // ASCII '\n' = 10
+    }}}
+
+    return status;
+}

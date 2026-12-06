@@ -1,4 +1,6 @@
+#include "ast/ast.h"
 #include "lexer/lexer.h"
+#include "parser/parser.h"
 #include "source_span.h"
 
 #include <llvm/ADT/StringRef.h>
@@ -35,6 +37,9 @@ int main(int argc, char* argv[]) {
     llvm::cl::opt<bool> dumpTokens(
         "dump-tokens", llvm::cl::desc("Print lexer tokens"),
         llvm::cl::cat(options));
+    llvm::cl::opt<bool> dumpAST(
+        "dump-ast", llvm::cl::desc("Print the AST"),
+        llvm::cl::cat(options));
     llvm::cl::HideUnrelatedOptions(options);
     llvm::cl::ParseCommandLineOptions(argc, argv, "C Flat compiler\n");
 
@@ -60,7 +65,24 @@ int main(int argc, char* argv[]) {
             });
         return 1;
     }
-    if (dumpTokens)
+    if (dumpTokens) {
         cflat::lex::dumpTokens(*tokens, llvm::outs());
+        if (!dumpAST)
+            return 0;
+    }
+
+    // Parse
+    llvm::Expected<cflat::ast::Program> program = cflat::parser::parse(*tokens);
+    if (!program) {
+        llvm::Error remaining = llvm::handleErrors(
+            program.takeError(), [&](const cflat::parser::ParseError& error) {
+                printSourceError(sources, input, error.span, error.message());
+            });
+        llvm::logAllUnhandledErrors(
+            std::move(remaining), llvm::errs(), "cflat: ");
+        return 1;
+    }
+    if (dumpAST)
+        cflat::ast::dump(*program, llvm::outs());
     return 0;
 }

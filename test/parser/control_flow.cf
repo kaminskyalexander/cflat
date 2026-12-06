@@ -1,0 +1,45 @@
+// RUN: %cflat --dump-ast "%s" | FileCheck --match-full-lines "%s"
+
+int count(int* p, int n) {
+    if (p == NULL) { n = 0; }
+    while (n > 0) {
+        if (*p != 0) { putchar(*p); } else {}
+        n = n - 1;
+    }
+    return n;
+}
+
+// CHECK:       Function count
+// CHECK-NEXT:    Parameter int* p
+// CHECK-NEXT:    Parameter int n
+// CHECK-NEXT:    IfStmt
+// CHECK-NEXT:      Equal
+// CHECK-NEXT:        Variable p
+// CHECK-NEXT:        Null
+// CHECK-NEXT:      Then
+// CHECK-NEXT:        Assignment
+// CHECK-NEXT:          Variable n
+// CHECK-NEXT:          Number 0
+// CHECK-NEXT:    WhileStmt
+// CHECK-NEXT:      Greater
+// CHECK-NEXT:        Variable n
+// CHECK-NEXT:        Number 0
+// CHECK-NEXT:      Body
+// CHECK-NEXT:        IfStmt
+// CHECK-NEXT:          NotEqual
+// CHECK-NEXT:            Dereference
+// CHECK-NEXT:              Variable p
+// CHECK-NEXT:            Number 0
+// CHECK-NEXT:          Then
+// CHECK-NEXT:            ExprStmt
+// CHECK-NEXT:              Call putchar
+// CHECK-NEXT:                Dereference
+// CHECK-NEXT:                  Variable p
+// CHECK-NEXT:          Else
+// CHECK-NEXT:        Assignment
+// CHECK-NEXT:          Variable n
+// CHECK-NEXT:          Subtract
+// CHECK-NEXT:            Variable n
+// CHECK-NEXT:            Number 1
+// CHECK-NEXT:    Return
+// CHECK-NEXT:      Variable n

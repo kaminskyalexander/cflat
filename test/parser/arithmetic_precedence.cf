@@ -1,0 +1,21 @@
+// RUN: %cflat --dump-ast "%s" | FileCheck --match-full-lines "%s"
+
+int value() { return 42; }
+int main(void) { return (1 + 2) * 3 + 4 * 5; }
+
+// CHECK:       Program
+// CHECK-NEXT:    Function value
+// CHECK-NEXT:      Return
+// CHECK-NEXT:        Number 42
+// CHECK-NEXT:    Function main
+// CHECK-NEXT:      Return
+// CHECK-NEXT:        Add
+// CHECK-NEXT:          Multiply
+// CHECK-NEXT:            Add
+// CHECK-NEXT:              Number 1
+// CHECK-NEXT:              Number 2
+// CHECK-NEXT:            Number 3
+// CHECK-NEXT:          Multiply
+// CHECK-NEXT:            Number 4
+// CHECK-NEXT:            Number 5
+// CHECK-NOT:   Function

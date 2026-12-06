@@ -1,0 +1,19 @@
+# RUN: %cflat --dump-ast "%S/../lexer/inputs/radix.cf" > "%t"
+# RUN: %cflat --dump-ast "%S/../lexer/inputs/radix_minspace.cf" | diff -u "%t" -
+# RUN: FileCheck --match-full-lines "%s" < "%t"
+
+# CHECK:        Function putdigit
+# CHECK:        Less
+# CHECK:        Function printPositiveNumber
+# CHECK:        Remainder
+# CHECK-NEXT:     Variable rest
+# CHECK-NEXT:     Variable radix
+# CHECK:        Divide
+# CHECK-NEXT:     Variable rest
+# CHECK-NEXT:     Variable radix
+# CHECK:        Call printPositiveNumber
+# CHECK-NEXT:     Variable rest
+# CHECK-NEXT:     Variable radix
+# CHECK:        Function entry
+# CHECK:        LessEqual
+# CHECK:        GreaterEqual
