@@ -1,4 +1,5 @@
 #include "ast/ast.h"
+#include "codegen/ir/emit.h"
 #include "lexer/lexer.h"
 #include "parser/parser.h"
 #include "sema/sema.h"
@@ -110,5 +111,11 @@ int main(int argc, char* argv[]) {
         cflat::ast::dump(*program, llvm::outs());
         return 0;
     }
-    return 0;
+    if (checkOnly)
+        return 0;
+
+    // Code generation
+    llvm::ExitOnError exitOnError("cflat: ");
+    exitOnError(cflat::codegen::ir::emit(
+        *program, *analysis, llvm::outs()));
 }

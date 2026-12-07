@@ -1,0 +1,15 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    return (-7 / +3) - (-7 % 3);
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK-NEXT:  entry:
+// CHECK-NEXT:      [[LEFT:%[0-9]+]] = sub nsw i32 0, 7
+// CHECK-NEXT:      [[QUOTIENT:%[0-9]+]] = sdiv i32 [[LEFT]], 3
+// CHECK-NEXT:      [[RIGHT:%[0-9]+]] = sub nsw i32 0, 7
+// CHECK-NEXT:      [[REMAINDER:%[0-9]+]] = srem i32 [[RIGHT]], 3
+// CHECK-NEXT:      [[DIFF:%[0-9]+]] = sub nsw i32 [[QUOTIENT]], [[REMAINDER]]
+// CHECK-NEXT:      ret i32 [[DIFF]]
+// CHECK-NEXT:  }

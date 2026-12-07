@@ -1,0 +1,10 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main(void) {
+    return 42;
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK-NEXT:  entry:
+// CHECK-NEXT:      ret i32 42
+// CHECK-NEXT:  }

@@ -1,0 +1,12 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main(void) {
+    return 2 + 3 * 4;
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK-NEXT:  entry:
+// CHECK-NEXT:      [[PRODUCT:%[0-9]+]] = mul nsw i32 3, 4
+// CHECK-NEXT:      [[SUM:%[0-9]+]] = add nsw i32 2, [[PRODUCT]]
+// CHECK-NEXT:      ret i32 [[SUM]]
+// CHECK-NEXT:  }

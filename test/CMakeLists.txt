@@ -12,7 +12,7 @@ configure_file(lit.site.cfg.py.in lit.site.cfg.py.gen @ONLY)
 file(GENERATE OUTPUT "${lit_dir}/lit.site.cfg.py"
     INPUT "${CMAKE_CURRENT_BINARY_DIR}/lit.site.cfg.py.gen")
 
-foreach(suite IN ITEMS lexer parser sema)
+foreach(suite IN ITEMS lexer parser sema ir)
     add_test(NAME lit.${suite}
         COMMAND "${LIT_EXECUTABLE}" -sv --skip-test-time-recording
                 "${lit_dir}/${suite}"
