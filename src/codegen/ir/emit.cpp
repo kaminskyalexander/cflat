@@ -3,6 +3,7 @@
 #include <llvm/ADT/ArrayRef.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/SmallVector.h>
+#include <llvm/IR/Argument.h>
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
@@ -20,6 +21,27 @@
 namespace cflat::codegen::ir {
 namespace {
 
+class ModuleEmitter {
+public:
+    ModuleEmitter(
+            const ast::Program& program,
+            const sema::Analysis& analysis,
+            llvm::Module& module)
+      : program(program),
+        analysis(analysis),
+        module(module) {}
+
+    llvm::Error emitFunctions();
+
+private:
+    llvm::Error declareFunctions();
+
+    const ast::Program& program;
+    const sema::Analysis& analysis;
+    llvm::Module& module;
+    std::vector<llvm::Function*> functions;
+};
+
 struct PendingBlock {
     llvm::BasicBlock* entry;
     llvm::ArrayRef<ast::StmtId> statements;
@@ -33,13 +55,17 @@ public:
     FunctionEmitter(
             const ast::Program& program,
             const sema::Analysis& analysis,
-            llvm::IRBuilderBase& builder)
+            llvm::ArrayRef<llvm::Function*> functions,
+            llvm::MutableArrayRef<llvm::Value*> values,
+            llvm::Function& function)
       : program(program),
         analysis(analysis),
-        builder(builder),
-        values(program.expressions.size()) {}
+        functions(functions),
+        values(values),
+        function(function),
+        builder(function.getContext()) {}
 
-    llvm::Error emitBody(const ast::Function& function);
+    llvm::Error emitBody(const ast::Function& definition);
 
 private:
     llvm::Error emitBlock(PendingBlock block, BlockStack& pending);
@@ -53,23 +79,46 @@ private:
     llvm::Expected<llvm::Value*> emitExpr(ast::ExprId root);
     llvm::Expected<llvm::Value*> emitExprNode(
         ast::ExprId id, const ast::Expr& expr);
+    llvm::Expected<llvm::Value*> emitCall(
+        ast::ExprId id, const ast::Call& call);
     llvm::Error emitStore(llvm::Value* address, ast::ExprId source);
-    llvm::Expected<llvm::AllocaInst*> localAddress(ast::ExprId id) const;
+    llvm::Expected<llvm::AllocaInst*> variableAddress(ast::ExprId id) const;
 
     const ast::Program& program;
     const sema::Analysis& analysis;
-    llvm::IRBuilderBase& builder;
-    std::vector<llvm::Value*> values;
+    llvm::ArrayRef<llvm::Function*> functions;
+    llvm::MutableArrayRef<llvm::Value*> values;
+    llvm::Function& function;
+    llvm::IRBuilder<llvm::NoFolder> builder;
+    std::vector<llvm::AllocaInst*> parameters;
     std::vector<llvm::AllocaInst*> locals;
 };
 
 llvm::Expected<llvm::AllocaInst*>
-FunctionEmitter::localAddress(ast::ExprId id) const {
+FunctionEmitter::variableAddress(ast::ExprId id) const {
     const sema::Binding& binding = analysis.expressions[id.idx].binding;
+    if (const sema::ParameterId* param =
+            std::get_if<sema::ParameterId>(&binding))
+        return parameters[param->idx];
     if (const sema::LocalId* local = std::get_if<sema::LocalId>(&binding))
         return locals[local->idx];
     return llvm::createStringError(
-        "LLVM IR emission currently supports only local variable addresses");
+        "LLVM IR emission currently supports only variable addresses");
+}
+
+llvm::Expected<llvm::Value*> FunctionEmitter::emitCall(
+        ast::ExprId id, const ast::Call& call) {
+    const sema::Binding& binding = analysis.expressions[id.idx].binding;
+    const sema::FunctionId* callee = std::get_if<sema::FunctionId>(&binding);
+    if (!callee)
+        return llvm::createStringError(
+            "LLVM IR emission does not yet support builtin '%s'",
+            call.callee.spelling.c_str());
+
+    llvm::SmallVector<llvm::Value*, 4> arguments;
+    for (ast::ExprId arg : call.arguments)
+        arguments.push_back(values[arg.idx]);
+    return builder.CreateCall(functions[callee->idx], arguments);
 }
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
@@ -78,11 +127,14 @@ llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
         return builder.getInt32(number->value);
 
     if (std::holds_alternative<ast::Variable>(expr.data)) {
-        llvm::Expected<llvm::AllocaInst*> address = localAddress(id);
+        llvm::Expected<llvm::AllocaInst*> address = variableAddress(id);
         if (!address)
             return address.takeError();
         return builder.CreateLoad(builder.getInt32Ty(), *address);
     }
+
+    if (const ast::Call* call = std::get_if<ast::Call>(&expr.data))
+        return emitCall(id, *call);
 
     if (const ast::Unary* unary = std::get_if<ast::Unary>(&expr.data)) {
         llvm::Value* operand = values[unary->operand.idx];
@@ -181,16 +233,15 @@ llvm::Error FunctionEmitter::emitIf(
     //        if.end                 if.end
     //
     llvm::LLVMContext& context = builder.getContext();
-    llvm::Function* function = builder.GetInsertBlock()->getParent();
     llvm::BasicBlock* insertBefore = builder.GetInsertBlock()->getNextNode();
     llvm::BasicBlock* thenBlock = llvm::BasicBlock::Create(
-        context, "if.then", function, insertBefore);
+        context, "if.then", &function, insertBefore);
     llvm::BasicBlock* elseBlock = nullptr;
     if (stmt.elseBody)
         elseBlock = llvm::BasicBlock::Create(
-            context, "if.else", function, insertBefore);
+            context, "if.else", &function, insertBefore);
     llvm::BasicBlock* merge = llvm::BasicBlock::Create(
-        context, "if.end", function, insertBefore);
+        context, "if.end", &function, insertBefore);
     builder.CreateCondBr(*condition, thenBlock, elseBlock ? elseBlock : merge);
 
     remaining.entry = merge;
@@ -213,14 +264,13 @@ llvm::Error FunctionEmitter::emitWhile(
     //  +--while.body     while.end
     //
     llvm::LLVMContext& context = builder.getContext();
-    llvm::Function* function = builder.GetInsertBlock()->getParent();
     llvm::BasicBlock* insertBefore = builder.GetInsertBlock()->getNextNode();
     llvm::BasicBlock* header = llvm::BasicBlock::Create(
-        context, "while.cond", function, insertBefore);
+        context, "while.cond", &function, insertBefore);
     llvm::BasicBlock* body = llvm::BasicBlock::Create(
-        context, "while.body", function, insertBefore);
+        context, "while.body", &function, insertBefore);
     llvm::BasicBlock* exit = llvm::BasicBlock::Create(
-        context, "while.end", function, insertBefore);
+        context, "while.end", &function, insertBefore);
 
     builder.CreateBr(header);
     builder.SetInsertPoint(header);
@@ -242,24 +292,33 @@ llvm::Error FunctionEmitter::emitBlock(
         const ast::StmtId id = block.statements.front();
         block.statements = block.statements.drop_front();
         const ast::Stmt& stmt = program.statements[id.idx];
+
         if (const ast::IfStmt* branch = std::get_if<ast::IfStmt>(&stmt.data))
             return emitIf(*branch, block, pending);
-        if (const ast::WhileStmt* loop =
-                std::get_if<ast::WhileStmt>(&stmt.data))
+
+        if (const ast::WhileStmt* loop = std::get_if<ast::WhileStmt>(&stmt.data))
             return emitWhile(*loop, block, pending);
 
-        const ast::Assignment* assignment =
-            std::get_if<ast::Assignment>(&stmt.data);
-        if (!assignment)
-            return llvm::createStringError(
-                "LLVM IR emission does not yet support expression statements");
+        if (const ast::ExprStmt* expr =
+                std::get_if<ast::ExprStmt>(&stmt.data)) {
+            llvm::Expected<llvm::Value*> value = emitExpr(expr->expression);
+            if (!value)
+                return value.takeError();
+            continue;
+        }
 
-        llvm::Expected<llvm::AllocaInst*> address =
-            localAddress(assignment->target);
-        if (!address)
-            return address.takeError();
-        if (llvm::Error err = emitStore(*address, assignment->value))
-            return err;
+        if (const ast::Assignment* assignment =
+                std::get_if<ast::Assignment>(&stmt.data)) {
+            llvm::Expected<llvm::AllocaInst*> address =
+                variableAddress(assignment->target);
+            if (!address)
+                return address.takeError();
+            if (llvm::Error err = emitStore(*address, assignment->value))
+                return err;
+            continue;
+        }
+
+        llvm_unreachable("unknown statement kind");
     }
 
     if (block.successor)
@@ -267,10 +326,18 @@ llvm::Error FunctionEmitter::emitBlock(
     return llvm::Error::success();
 }
 
-llvm::Error FunctionEmitter::emitBody(const ast::Function& function) {
-    // Keep all stack slots at the start of the entry block in LocalId order.
-    locals.reserve(function.declarations.size());
-    for (const ast::Decl& decl : function.declarations) {
+llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
+    builder.SetInsertPoint(llvm::BasicBlock::Create(
+        function.getContext(), "entry", &function));
+
+    // Parameters are assignable, so give each incoming value its own slot.
+    parameters.reserve(function.arg_size());
+    for (llvm::Argument& arg : function.args())
+        parameters.push_back(builder.CreateAlloca(
+            arg.getType(), nullptr, arg.getName() + ".addr"));
+
+    locals.reserve(definition.declarations.size());
+    for (const ast::Decl& decl : definition.declarations) {
         if (decl.type != ast::Type::Int)
             return llvm::createStringError(
                 "LLVM IR emission currently supports only int locals");
@@ -278,22 +345,69 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& function) {
             builder.getInt32Ty(), nullptr, decl.name.spelling));
     }
 
-    for (const auto& [idx, decl] : llvm::enumerate(function.declarations)) {
+    for (llvm::Argument& arg : function.args())
+        builder.CreateStore(&arg, parameters[arg.getArgNo()]);
+
+    for (const auto& [idx, decl] : llvm::enumerate(definition.declarations)) {
         if (llvm::Error err = emitStore(locals[idx], decl.initializer))
             return err;
     }
 
-    // The outermost block falls through to the return expression.
-    BlockStack pending{{builder.GetInsertBlock(), function.body, nullptr}};
+    BlockStack pending{PendingBlock{
+        .entry = builder.GetInsertBlock(),
+        .statements = definition.body,
+        // No successor needed because we emit the
+        // return after the top-level AST block.
+        .successor = nullptr}};
     while (!pending.empty()) {
         if (llvm::Error err = emitBlock(pending.pop_back_val(), pending))
             return err;
     }
 
-    llvm::Expected<llvm::Value*> result = emitExpr(function.returnExpr);
+    llvm::Expected<llvm::Value*> result = emitExpr(definition.returnExpr);
     if (!result)
         return result.takeError();
     builder.CreateRet(*result);
+    return llvm::Error::success();
+}
+
+llvm::Error ModuleEmitter::declareFunctions() {
+    llvm::Type* intType = llvm::Type::getInt32Ty(module.getContext());
+    functions.reserve(program.functions.size());
+    for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
+        llvm::SmallVector<llvm::Type*, 4> types;
+        for (const ast::Parameter& param : definition.parameters) {
+            if (param.type != ast::Type::Int)
+                return llvm::createStringError(
+                    "LLVM IR emission currently supports only int parameters");
+            types.push_back(intType);
+        }
+
+        llvm::FunctionType* signature = llvm::FunctionType::get(
+            intType, types, /*isVarArg=*/false);
+        const auto linkage = (idx == analysis.entry.idx)
+            ? llvm::Function::ExternalLinkage
+            : llvm::Function::InternalLinkage;
+        llvm::Function* function = llvm::Function::Create(
+            signature, linkage, definition.name.spelling, module);
+        for (llvm::Argument& arg : function->args())
+            arg.setName(definition.parameters[arg.getArgNo()].name.spelling);
+        functions.push_back(function);
+    }
+    return llvm::Error::success();
+}
+
+llvm::Error ModuleEmitter::emitFunctions() {
+    if (llvm::Error err = declareFunctions())
+        return err;
+
+    std::vector<llvm::Value*> values(program.expressions.size());
+    for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
+        FunctionEmitter emitter(
+            program, analysis, functions, values, *functions[idx]);
+        if (llvm::Error err = emitter.emitBody(definition))
+            return err;
+    }
     return llvm::Error::success();
 }
 
@@ -303,28 +417,10 @@ llvm::Error emit(
         const ast::Program& program,
         const sema::Analysis& analysis,
         llvm::raw_ostream& out) {
-    const ast::Function& entry = program.functions[analysis.entry.idx];
-    if (program.functions.size() != 1)
-        return llvm::createStringError(
-            "LLVM IR emission currently supports only a single main");
-
     llvm::LLVMContext context;
     llvm::Module module("cflat", context);
-    llvm::IRBuilder<llvm::NoFolder> builder(context);
-
-    // Semantic analysis guarantees that main takes no arguments.
-    llvm::FunctionType* signature = llvm::FunctionType::get(
-        builder.getInt32Ty(), /*isVarArg=*/false);
-    llvm::Function* function = llvm::Function::Create(
-        signature, llvm::Function::ExternalLinkage,
-        entry.name.spelling, module);
-
-    llvm::BasicBlock* block =
-        llvm::BasicBlock::Create(context, "entry", function);
-    builder.SetInsertPoint(block);
-
-    FunctionEmitter emitter(program, analysis, builder);
-    if (llvm::Error err = emitter.emitBody(entry))
+    ModuleEmitter emitter(program, analysis, module);
+    if (llvm::Error err = emitter.emitFunctions())
         return err;
 
     std::string diagnostic;

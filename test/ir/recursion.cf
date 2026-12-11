@@ -1,0 +1,22 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int factorial(int n) {
+    int result = 1;
+    if (n > 1) {
+        result = n * factorial(n - 1);
+    }
+    return result;
+}
+
+int main() {
+    return factorial(5);
+}
+
+// CHECK-LABEL: define internal i32 @factorial(i32 %n) {
+// CHECK:           [[PREV:%[0-9]+]] = sub nsw i32 {{%[0-9]+}}, 1
+// CHECK-NEXT:      [[REC:%[0-9]+]] = call i32 @factorial(i32 [[PREV]])
+// CHECK-NEXT:      mul nsw i32 {{%[0-9]+}}, [[REC]]
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK:           [[RESULT:%[0-9]+]] = call i32 @factorial(i32 5)
+// CHECK-NEXT:      ret i32 [[RESULT]]

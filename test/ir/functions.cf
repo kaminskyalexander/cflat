@@ -1,0 +1,40 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int subtract(int a, int b) {
+    a = a - b;
+    return a;
+}
+
+int two() {
+    return 2;
+}
+
+int main() {
+    int x = 22;
+    subtract(x, 1);
+    return x + subtract(x, two());
+}
+
+// Store the difference back into the stack slot for a.
+// CHECK-LABEL: define internal i32 @subtract(i32 %a, i32 %b) {
+// CHECK:           store i32 %a, ptr %a.addr
+// CHECK-NEXT:      store i32 %b, ptr %b.addr
+// CHECK-NEXT:      [[A:%[0-9]+]] = load i32, ptr %a.addr
+// CHECK-NEXT:      [[B:%[0-9]+]] = load i32, ptr %b.addr
+// CHECK-NEXT:      [[DIFF:%[0-9]+]] = sub nsw i32 [[A]], [[B]]
+// CHECK-NEXT:      store i32 [[DIFF]], ptr %a.addr
+// CHECK-NEXT:      [[RESULT:%[0-9]+]] = load i32, ptr %a.addr
+// CHECK-NEXT:      ret i32 [[RESULT]]
+
+// CHECK-LABEL: define internal i32 @two() {
+// CHECK:           ret i32 2
+
+// Emit both calls to subtract, with the call to two between them.
+// CHECK-LABEL: define i32 @main() {
+// CHECK:           call i32 @subtract(i32 {{%[0-9]+}}, i32 1)
+// CHECK-NEXT:      [[X:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[ARG:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[TWO:%[0-9]+]] = call i32 @two()
+// CHECK-NEXT:      [[SUB:%[0-9]+]] = call i32 @subtract(i32 [[ARG]], i32 [[TWO]])
+// CHECK-NEXT:      [[SUM:%[0-9]+]] = add nsw i32 [[X]], [[SUB]]
+// CHECK-NEXT:      ret i32 [[SUM]]
