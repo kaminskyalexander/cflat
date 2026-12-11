@@ -1,0 +1,25 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 10;
+    if (x < 20) {
+        x = 42;
+    } else {
+        x = 0;
+    }
+    return x;
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK:           [[X:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[COND:%[0-9]+]] = icmp slt i32 [[X]], 20
+// CHECK-NEXT:      br i1 [[COND]], label %if.then, label %if.else
+// CHECK:       if.then:
+// CHECK-NEXT:      store i32 42, ptr %x
+// CHECK-NEXT:      br label %if.end
+// CHECK:       if.else:
+// CHECK-NEXT:      store i32 0, ptr %x
+// CHECK-NEXT:      br label %if.end
+// CHECK:       if.end:
+// CHECK-NEXT:      [[RESULT:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      ret i32 [[RESULT]]

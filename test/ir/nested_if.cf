@@ -1,0 +1,31 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 0;
+    if (x == 0) {
+        if (x != 0) {} else {
+            x = 40;
+        }
+        x = x + 1;
+    }
+    return x + 1;
+}
+
+// The outer false edge branches directly to if.end.
+// CHECK:           [[OUTER:%[0-9]+]] = icmp eq i32 {{%[0-9]+}}, 0
+// CHECK-NEXT:      br i1 [[OUTER]], label %if.then, label %if.end
+// CHECK:       if.then:
+// CHECK:           [[INNER:%[0-9]+]] = icmp ne i32 {{%[0-9]+}}, 0
+// CHECK-NEXT:      br i1 [[INNER]], label %[[THEN:if.then[0-9]+]], label %if.else
+// CHECK:       [[THEN]]:
+// CHECK-NEXT:      br label %[[MERGE:if.end[0-9]+]]
+// CHECK:       if.else:
+// CHECK-NEXT:      store i32 40, ptr %x
+// CHECK-NEXT:      br label %[[MERGE]]
+
+// The inner merge stores to x before branching to the outer merge.
+// CHECK:       [[MERGE]]:
+// CHECK:           store i32 {{%[0-9]+}}, ptr %x
+// CHECK-NEXT:      br label %if.end
+// CHECK:       if.end:
+// CHECK:           ret i32

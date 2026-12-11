@@ -1,6 +1,8 @@
 #include "emit.h"
 
+#include <llvm/ADT/ArrayRef.h>
 #include <llvm/ADT/STLExtras.h>
+#include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
@@ -8,6 +10,7 @@
 #include <llvm/IR/Module.h>
 #include <llvm/IR/NoFolder.h>
 #include <llvm/IR/Verifier.h>
+#include <llvm/Support/ErrorHandling.h>
 #include <llvm/Support/raw_ostream.h>
 
 #include <string>
@@ -16,6 +19,14 @@
 
 namespace cflat::codegen::ir {
 namespace {
+
+struct PendingBlock {
+    llvm::BasicBlock* entry;
+    llvm::ArrayRef<ast::StmtId> statements;
+    llvm::BasicBlock* successor;
+};
+
+using BlockStack = llvm::SmallVector<PendingBlock, 8>;
 
 class FunctionEmitter {
 public:
@@ -31,6 +42,14 @@ public:
     llvm::Error emitBody(const ast::Function& function);
 
 private:
+    llvm::Error emitBlock(PendingBlock block, BlockStack& pending);
+    llvm::Error emitIf(
+        const ast::IfStmt& stmt, PendingBlock remaining, BlockStack& pending);
+    llvm::Error emitWhile(
+        const ast::WhileStmt& stmt,
+        PendingBlock remaining,
+        BlockStack& pending);
+    llvm::Expected<llvm::Value*> emitCondition(const ast::Condition& condition);
     llvm::Expected<llvm::Value*> emitExpr(ast::ExprId root);
     llvm::Expected<llvm::Value*> emitExprNode(
         ast::ExprId id, const ast::Expr& expr);
@@ -117,6 +136,137 @@ llvm::Error FunctionEmitter::emitStore(
     return llvm::Error::success();
 }
 
+llvm::CmpInst::Predicate toICmpPredicate(ast::Comparison op) {
+    using enum ast::Comparison;
+    switch (op) {
+    case Equal:        return llvm::CmpInst::ICMP_EQ;
+    case NotEqual:     return llvm::CmpInst::ICMP_NE;
+    case Less:         return llvm::CmpInst::ICMP_SLT;
+    case LessEqual:    return llvm::CmpInst::ICMP_SLE;
+    case Greater:      return llvm::CmpInst::ICMP_SGT;
+    case GreaterEqual: return llvm::CmpInst::ICMP_SGE;
+    }
+    llvm_unreachable("unknown comparison operator");
+}
+
+llvm::Expected<llvm::Value*> FunctionEmitter::emitCondition(
+        const ast::Condition& condition) {
+    if (analysis.expressions[condition.lhs.idx].type != ast::Type::Int)
+        return llvm::createStringError(
+            "LLVM IR emission currently supports only integer comparisons");
+
+    llvm::Expected<llvm::Value*> lhs = emitExpr(condition.lhs);
+    if (!lhs)
+        return lhs.takeError();
+    llvm::Expected<llvm::Value*> rhs = emitExpr(condition.rhs);
+    if (!rhs)
+        return rhs.takeError();
+    return builder.CreateICmp(toICmpPredicate(condition.op), *lhs, *rhs);
+}
+
+llvm::Error FunctionEmitter::emitIf(
+        const ast::IfStmt& stmt, PendingBlock remaining, BlockStack& pending) {
+    llvm::Expected<llvm::Value*> condition = emitCondition(stmt.condition);
+    if (!condition)
+        return condition.takeError();
+    //
+    //      With else:            Without else:
+    //
+    //       condition              condition
+    //       /      \                /    \
+    //    true      false        true     false
+    //      |        |              |      |
+    //  if.then    if.else      if.then    |
+    //       \      /                \    /
+    //        if.end                 if.end
+    //
+    llvm::LLVMContext& context = builder.getContext();
+    llvm::Function* function = builder.GetInsertBlock()->getParent();
+    llvm::BasicBlock* insertBefore = builder.GetInsertBlock()->getNextNode();
+    llvm::BasicBlock* thenBlock = llvm::BasicBlock::Create(
+        context, "if.then", function, insertBefore);
+    llvm::BasicBlock* elseBlock = nullptr;
+    if (stmt.elseBody)
+        elseBlock = llvm::BasicBlock::Create(
+            context, "if.else", function, insertBefore);
+    llvm::BasicBlock* merge = llvm::BasicBlock::Create(
+        context, "if.end", function, insertBefore);
+    builder.CreateCondBr(*condition, thenBlock, elseBlock ? elseBlock : merge);
+
+    remaining.entry = merge;
+    pending.push_back(remaining);
+    if (stmt.elseBody)
+        pending.push_back({elseBlock, *stmt.elseBody, merge});
+    pending.push_back({thenBlock, stmt.thenBody, merge});
+    return llvm::Error::success();
+}
+
+llvm::Error FunctionEmitter::emitWhile(
+        const ast::WhileStmt& stmt,
+        PendingBlock remaining,
+        BlockStack& pending) {
+    //
+    //  +------> while.cond
+    //  |          /     \
+    //  |       true     false
+    //  |        /         \
+    //  +--while.body     while.end
+    //
+    llvm::LLVMContext& context = builder.getContext();
+    llvm::Function* function = builder.GetInsertBlock()->getParent();
+    llvm::BasicBlock* insertBefore = builder.GetInsertBlock()->getNextNode();
+    llvm::BasicBlock* header = llvm::BasicBlock::Create(
+        context, "while.cond", function, insertBefore);
+    llvm::BasicBlock* body = llvm::BasicBlock::Create(
+        context, "while.body", function, insertBefore);
+    llvm::BasicBlock* exit = llvm::BasicBlock::Create(
+        context, "while.end", function, insertBefore);
+
+    builder.CreateBr(header);
+    builder.SetInsertPoint(header);
+    llvm::Expected<llvm::Value*> condition = emitCondition(stmt.condition);
+    if (!condition)
+        return condition.takeError();
+    builder.CreateCondBr(*condition, body, exit);
+
+    remaining.entry = exit;
+    pending.push_back(remaining);
+    pending.push_back({body, stmt.body, header});
+    return llvm::Error::success();
+}
+
+llvm::Error FunctionEmitter::emitBlock(
+        PendingBlock block, BlockStack& pending) {
+    builder.SetInsertPoint(block.entry);
+    while (!block.statements.empty()) {
+        const ast::StmtId id = block.statements.front();
+        block.statements = block.statements.drop_front();
+        const ast::Stmt& stmt = program.statements[id.idx];
+        if (const ast::IfStmt* branch = std::get_if<ast::IfStmt>(&stmt.data))
+            return emitIf(*branch, block, pending);
+        if (const ast::WhileStmt* loop =
+                std::get_if<ast::WhileStmt>(&stmt.data))
+            return emitWhile(*loop, block, pending);
+
+        const ast::Assignment* assignment =
+            std::get_if<ast::Assignment>(&stmt.data);
+        if (!assignment)
+            return llvm::createStringError(
+                "LLVM IR emission does not yet support expression statements");
+
+        llvm::Expected<llvm::AllocaInst*> address =
+            localAddress(assignment->target);
+        if (!address)
+            return address.takeError();
+        if (llvm::Error err = emitStore(*address, assignment->value))
+            return err;
+    }
+
+    if (block.successor)
+        builder.CreateBr(block.successor);
+    return llvm::Error::success();
+}
+
 llvm::Error FunctionEmitter::emitBody(const ast::Function& function) {
     // Keep all stack slots at the start of the entry block in LocalId order.
     locals.reserve(function.declarations.size());
@@ -133,20 +283,10 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& function) {
             return err;
     }
 
-    for (ast::StmtId id : function.body) {
-        const ast::Stmt& stmt = program.statements[id.idx];
-        const ast::Assignment* assignment =
-            std::get_if<ast::Assignment>(&stmt.data);
-        if (!assignment)
-            return llvm::createStringError(
-                "LLVM IR emission currently supports only assignment "
-                "statements before return");
-
-        llvm::Expected<llvm::AllocaInst*> address =
-            localAddress(assignment->target);
-        if (!address)
-            return address.takeError();
-        if (llvm::Error err = emitStore(*address, assignment->value))
+    // The outermost block falls through to the return expression.
+    BlockStack pending{{builder.GetInsertBlock(), function.body, nullptr}};
+    while (!pending.empty()) {
+        if (llvm::Error err = emitBlock(pending.pop_back_val(), pending))
             return err;
     }
 

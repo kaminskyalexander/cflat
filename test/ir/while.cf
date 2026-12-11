@@ -1,0 +1,25 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 0;
+    while (x < 10) {
+        x = x + 1;
+    }
+    return x;
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK:           store i32 0, ptr %x
+// CHECK-NEXT:      br label %while.cond
+// CHECK:       while.cond:
+// CHECK-NEXT:      [[X:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[COND:%[0-9]+]] = icmp slt i32 [[X]], 10
+// CHECK-NEXT:      br i1 [[COND]], label %while.body, label %while.end
+// CHECK:       while.body:
+// CHECK-NEXT:      [[OLD:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[NEW:%[0-9]+]] = add nsw i32 [[OLD]], 1
+// CHECK-NEXT:      store i32 [[NEW]], ptr %x
+// CHECK-NEXT:      br label %while.cond
+// CHECK:       while.end:
+// CHECK-NEXT:      [[RESULT:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      ret i32 [[RESULT]]

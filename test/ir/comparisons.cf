@@ -1,0 +1,13 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = -1;
+    if (x <= 0) { x = x + 1; }
+    if (x > 0) { x = 1; }
+    if (x >= 0) { x = x + 42; }
+    return x;
+}
+
+// CHECK:       icmp sle i32 {{%[0-9]+}}, 0
+// CHECK:       icmp sgt i32 {{%[0-9]+}}, 0
+// CHECK:       icmp sge i32 {{%[0-9]+}}, 0
