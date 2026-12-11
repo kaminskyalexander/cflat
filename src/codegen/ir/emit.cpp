@@ -1,6 +1,6 @@
 #include "emit.h"
 
-#include <llvm/ADT/ArrayRef.h>
+#include <llvm/ADT/STLExtras.h>
 #include <llvm/IR/BasicBlock.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
@@ -17,12 +17,53 @@
 namespace cflat::codegen::ir {
 namespace {
 
-llvm::Expected<llvm::Value*> emitExpr(
-        llvm::IRBuilderBase& builder,
-        const ast::Expr& expr,
-        llvm::ArrayRef<llvm::Value*> values) {
+class FunctionEmitter {
+public:
+    FunctionEmitter(
+            const ast::Program& program,
+            const sema::Analysis& analysis,
+            llvm::IRBuilderBase& builder)
+      : program(program),
+        analysis(analysis),
+        builder(builder),
+        values(program.expressions.size()) {}
+
+    llvm::Error emitBody(const ast::Function& function);
+
+private:
+    llvm::Expected<llvm::Value*> emitExpr(ast::ExprId root);
+    llvm::Expected<llvm::Value*> emitExprNode(
+        ast::ExprId id, const ast::Expr& expr);
+    llvm::Error emitStore(llvm::Value* address, ast::ExprId source);
+    llvm::Expected<llvm::AllocaInst*> localAddress(ast::ExprId id) const;
+
+    const ast::Program& program;
+    const sema::Analysis& analysis;
+    llvm::IRBuilderBase& builder;
+    std::vector<llvm::Value*> values;
+    std::vector<llvm::AllocaInst*> locals;
+};
+
+llvm::Expected<llvm::AllocaInst*>
+FunctionEmitter::localAddress(ast::ExprId id) const {
+    const sema::Binding& binding = analysis.expressions[id.idx].binding;
+    if (const sema::LocalId* local = std::get_if<sema::LocalId>(&binding))
+        return locals[local->idx];
+    return llvm::createStringError(
+        "LLVM IR emission currently supports only local variable addresses");
+}
+
+llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
+        ast::ExprId id, const ast::Expr& expr) {
     if (const ast::Number* number = std::get_if<ast::Number>(&expr.data))
         return builder.getInt32(number->value);
+
+    if (std::holds_alternative<ast::Variable>(expr.data)) {
+        llvm::Expected<llvm::AllocaInst*> address = localAddress(id);
+        if (!address)
+            return address.takeError();
+        return builder.CreateLoad(builder.getInt32Ty(), *address);
+    }
 
     if (const ast::Unary* unary = std::get_if<ast::Unary>(&expr.data)) {
         llvm::Value* operand = values[unary->operand.idx];
@@ -51,6 +92,71 @@ llvm::Expected<llvm::Value*> emitExpr(
         "LLVM IR emission currently supports only integer arithmetic");
 }
 
+llvm::Expected<llvm::Value*> FunctionEmitter::emitExpr(ast::ExprId root) {
+    llvm::Error err = ast::visitPostOrder(
+        program, root,
+        [&](ast::ExprId id, const ast::Expr& expr) -> llvm::Error {
+            llvm::Expected<llvm::Value*> value = emitExprNode(id, expr);
+            if (!value)
+                return value.takeError();
+            values[id.idx] = *value;
+            return llvm::Error::success();
+        });
+    if (err)
+        return err;
+
+    return values[root.idx];
+}
+
+llvm::Error FunctionEmitter::emitStore(
+        llvm::Value* address, ast::ExprId source) {
+    llvm::Expected<llvm::Value*> value = emitExpr(source);
+    if (!value)
+        return value.takeError();
+    builder.CreateStore(*value, address);
+    return llvm::Error::success();
+}
+
+llvm::Error FunctionEmitter::emitBody(const ast::Function& function) {
+    // Keep all stack slots at the start of the entry block in LocalId order.
+    locals.reserve(function.declarations.size());
+    for (const ast::Decl& decl : function.declarations) {
+        if (decl.type != ast::Type::Int)
+            return llvm::createStringError(
+                "LLVM IR emission currently supports only int locals");
+        locals.push_back(builder.CreateAlloca(
+            builder.getInt32Ty(), nullptr, decl.name.spelling));
+    }
+
+    for (const auto& [idx, decl] : llvm::enumerate(function.declarations)) {
+        if (llvm::Error err = emitStore(locals[idx], decl.initializer))
+            return err;
+    }
+
+    for (ast::StmtId id : function.body) {
+        const ast::Stmt& stmt = program.statements[id.idx];
+        const ast::Assignment* assignment =
+            std::get_if<ast::Assignment>(&stmt.data);
+        if (!assignment)
+            return llvm::createStringError(
+                "LLVM IR emission currently supports only assignment "
+                "statements before return");
+
+        llvm::Expected<llvm::AllocaInst*> address =
+            localAddress(assignment->target);
+        if (!address)
+            return address.takeError();
+        if (llvm::Error err = emitStore(*address, assignment->value))
+            return err;
+    }
+
+    llvm::Expected<llvm::Value*> result = emitExpr(function.returnExpr);
+    if (!result)
+        return result.takeError();
+    builder.CreateRet(*result);
+    return llvm::Error::success();
+}
+
 } // namespace
 
 llvm::Error emit(
@@ -58,11 +164,9 @@ llvm::Error emit(
         const sema::Analysis& analysis,
         llvm::raw_ostream& out) {
     const ast::Function& entry = program.functions[analysis.entry.idx];
-    if (program.functions.size() != 1 || !entry.declarations.empty() ||
-        !entry.body.empty())
+    if (program.functions.size() != 1)
         return llvm::createStringError(
-            "LLVM IR emission currently supports only a single main "
-            "whose only statement is a return");
+            "LLVM IR emission currently supports only a single main");
 
     llvm::LLVMContext context;
     llvm::Module module("cflat", context);
@@ -79,21 +183,9 @@ llvm::Error emit(
         llvm::BasicBlock::Create(context, "entry", function);
     builder.SetInsertPoint(block);
 
-    std::vector<llvm::Value*> values(program.expressions.size());
-    llvm::Error err = ast::visitPostOrder(
-        program, entry.returnExpr,
-        [&](ast::ExprId id, const ast::Expr& expr) -> llvm::Error {
-            llvm::Expected<llvm::Value*> value =
-                emitExpr(builder, expr, values);
-            if (!value)
-                return value.takeError();
-            values[id.idx] = *value;
-            return llvm::Error::success();
-        });
-    if (err)
+    FunctionEmitter emitter(program, analysis, builder);
+    if (llvm::Error err = emitter.emitBody(entry))
         return err;
-
-    builder.CreateRet(values[entry.returnExpr.idx]);
 
     std::string diagnostic;
     llvm::raw_string_ostream errors(diagnostic);

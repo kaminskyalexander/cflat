@@ -1,0 +1,24 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main(void) {
+    int x = 10;
+    int y = x * 2;
+    x = x + y;
+    return x;
+}
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK-NEXT:  entry:
+// CHECK-NEXT:      %x = alloca i32
+// CHECK-NEXT:      %y = alloca i32
+// CHECK-NEXT:      store i32 10, ptr %x
+// CHECK-NEXT:      [[INIT:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[DOUBLE:%[0-9]+]] = mul nsw i32 [[INIT]], 2
+// CHECK-NEXT:      store i32 [[DOUBLE]], ptr %y
+// CHECK-NEXT:      [[X:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      [[Y:%[0-9]+]] = load i32, ptr %y
+// CHECK-NEXT:      [[SUM:%[0-9]+]] = add nsw i32 [[X]], [[Y]]
+// CHECK-NEXT:      store i32 [[SUM]], ptr %x
+// CHECK-NEXT:      [[RESULT:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      ret i32 [[RESULT]]
+// CHECK-NEXT:  }
