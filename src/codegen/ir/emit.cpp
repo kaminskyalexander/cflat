@@ -8,6 +8,7 @@
 #include <llvm/IR/Constants.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
+#include <llvm/IR/Instructions.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
 #include <llvm/IR/NoFolder.h>
@@ -89,6 +90,7 @@ private:
     llvm::Expected<llvm::Value*> emitExpr(ast::ExprId root);
     llvm::Expected<llvm::Value*> emitExprNode(
         ast::ExprId id, const ast::Expr& expr);
+    llvm::Value* emitBinary(const ast::Binary& binary);
     llvm::Expected<llvm::Value*> emitCall(
         ast::ExprId id, const ast::Call& call);
     llvm::Error emitStore(llvm::Value* address, ast::ExprId source);
@@ -164,27 +166,51 @@ llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
         }
     }
 
-    if (const ast::Binary* binary = std::get_if<ast::Binary>(&expr.data)) {
-        if (analysis.expressions[binary->lhs.idx].type == ast::Type::IntPtr ||
-            analysis.expressions[binary->rhs.idx].type == ast::Type::IntPtr)
-            return llvm::createStringError(
-                "LLVM IR emission does not yet support pointer arithmetic");
-
-        using enum ast::BinaryOperator;
-        llvm::Value* lhs = values[binary->lhs.idx];
-        llvm::Value* rhs = values[binary->rhs.idx];
-
-        // Signed overflow is undefined in C Flat, hence no signed wrap (NSW).
-        switch (binary->op) {
-        case Add:       return builder.CreateNSWAdd(lhs, rhs);
-        case Subtract:  return builder.CreateNSWSub(lhs, rhs);
-        case Multiply:  return builder.CreateNSWMul(lhs, rhs);
-        case Divide:    return builder.CreateSDiv(lhs, rhs);
-        case Remainder: return builder.CreateSRem(lhs, rhs);
-        }
-    }
+    if (const ast::Binary* binary = std::get_if<ast::Binary>(&expr.data))
+        return emitBinary(*binary);
 
     llvm_unreachable("unknown expression kind");
+}
+
+llvm::Value* FunctionEmitter::emitBinary(const ast::Binary& binary) {
+    using enum ast::BinaryOperator;
+    llvm::Value* lhs = values[binary.lhs.idx];
+    llvm::Value* rhs = values[binary.rhs.idx];
+    const bool isLhsPtr =
+        analysis.expressions[binary.lhs.idx].type == ast::Type::IntPtr;
+    const bool isRhsPtr =
+        analysis.expressions[binary.rhs.idx].type == ast::Type::IntPtr;
+
+    // Pointer difference:
+    if (isLhsPtr && isRhsPtr) {
+        llvm::Value* distance =
+            builder.CreatePtrDiff(builder.getInt32Ty(), lhs, rhs);
+        return builder.CreateSExtOrTrunc(distance, builder.getInt32Ty());
+    }
+
+    // Pointer offset:
+    if (isLhsPtr || isRhsPtr) {
+        llvm::Value* base = isLhsPtr ? lhs : rhs;
+        llvm::Value* offset = isLhsPtr ? rhs : lhs;
+
+        // Convert to the target's pointer index type before negating.
+        llvm::Type* indexType = builder.getIndexTy(function.getDataLayout(), 0);
+        offset = builder.CreateSExtOrTrunc(offset, indexType);
+        if (binary.op == Subtract)
+            offset = builder.CreateNeg(offset);
+        return builder.CreateInBoundsGEP(builder.getInt32Ty(), base, offset);
+    }
+
+    // Integer arithmetic:
+    // Signed overflow is undefined in C Flat, hence no signed wrap (NSW).
+    switch (binary.op) {
+    case Add:       return builder.CreateNSWAdd(lhs, rhs);
+    case Subtract:  return builder.CreateNSWSub(lhs, rhs);
+    case Multiply:  return builder.CreateNSWMul(lhs, rhs);
+    case Divide:    return builder.CreateSDiv(lhs, rhs);
+    case Remainder: return builder.CreateSRem(lhs, rhs);
+    }
+    llvm_unreachable("unknown binary operator");
 }
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitExpr(ast::ExprId root) {
@@ -227,17 +253,17 @@ llvm::CmpInst::Predicate toICmpPredicate(ast::Comparison op) {
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitCondition(
         const ast::Condition& condition) {
-    if (analysis.expressions[condition.lhs.idx].type != ast::Type::Int)
-        return llvm::createStringError(
-            "LLVM IR emission currently supports only integer comparisons");
-
     llvm::Expected<llvm::Value*> lhs = emitExpr(condition.lhs);
     if (!lhs)
         return lhs.takeError();
     llvm::Expected<llvm::Value*> rhs = emitExpr(condition.rhs);
     if (!rhs)
         return rhs.takeError();
-    return builder.CreateICmp(toICmpPredicate(condition.op), *lhs, *rhs);
+
+    llvm::CmpInst::Predicate predicate = toICmpPredicate(condition.op);
+    if (analysis.expressions[condition.lhs.idx].type == ast::Type::IntPtr)
+        predicate = llvm::ICmpInst::getUnsignedPredicate(predicate);
+    return builder.CreateICmp(predicate, *lhs, *rhs);
 }
 
 llvm::Error FunctionEmitter::emitIf(

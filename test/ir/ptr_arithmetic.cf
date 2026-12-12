@@ -1,0 +1,36 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 0;
+    int* p = &x;
+    int* end = p + 1;
+    int* q = 1 + p;
+    int distance = p - q;
+    *(end - 1) = 43;
+    return x + distance;
+}
+
+// Both p + 1 and 1 + p use p as the GEP base and 1 as the index.
+// CHECK:           [[P:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      [[N:%[0-9]+]] = sext i32 1 to i64
+// CHECK-NEXT:      getelementptr inbounds i32, ptr [[P]], i64 [[N]]
+// CHECK:           [[BASE:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      [[ONE:%[0-9]+]] = sext i32 1 to i64
+// CHECK-NEXT:      getelementptr inbounds i32, ptr [[BASE]], i64 [[ONE]]
+
+// Divide the signed byte difference by the size of an i32.
+// CHECK:           [[LEFT:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      [[RIGHT:%[0-9]+]] = load ptr, ptr %q
+// CHECK-NEXT:      [[A:%[0-9]+]] = ptrtoaddr ptr [[LEFT]] to i64
+// CHECK-NEXT:      [[B:%[0-9]+]] = ptrtoaddr ptr [[RIGHT]] to i64
+// CHECK-NEXT:      [[BYTES:%[0-9]+]] = sub i64 [[A]], [[B]]
+// CHECK-NEXT:      [[DIFF:%[0-9]+]] = sdiv exact i64 [[BYTES]], 4
+// CHECK-NEXT:      trunc i64 [[DIFF]] to i32
+
+// Negate the widened index and store through the resulting GEP.
+// CHECK:           [[END:%[0-9]+]] = load ptr, ptr %end
+// CHECK-NEXT:      [[STEP:%[0-9]+]] = sext i32 1 to i64
+// CHECK-NEXT:      [[NEG:%[0-9]+]] = sub i64 0, [[STEP]]
+// CHECK-NEXT:      [[X:%[0-9]+]] = getelementptr inbounds i32, ptr [[END]],
+// CHECK-SAME:      i64 [[NEG]]
+// CHECK-NEXT:      store i32 43, ptr [[X]]

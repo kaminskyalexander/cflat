@@ -1,0 +1,21 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 0;
+    int* p = &x;
+    int* end = p + 1;
+    if (p != NULL)  { x = x + 1; }
+    if (p == &x)    { x = x + 2; }
+    if (p < end)    { x = x + 4; }
+    if (p <= p)     { x = x + 8; }
+    if (end > p)    { x = x + 16; }
+    if (end >= end) { x = x + 32; }
+    return x;
+}
+
+// CHECK:       icmp ne ptr {{%[0-9]+}}, null
+// CHECK:       icmp eq ptr {{%[0-9]+}}, %x
+// CHECK:       icmp ult ptr
+// CHECK:       icmp ule ptr
+// CHECK:       icmp ugt ptr
+// CHECK:       icmp uge ptr
