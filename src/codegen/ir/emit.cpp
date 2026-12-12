@@ -1,5 +1,7 @@
 #include "emit.h"
 
+#include "codegen/functions.h"
+
 #include <llvm/ADT/ArrayRef.h>
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/SmallVector.h>
@@ -22,36 +24,6 @@
 
 namespace cflat::codegen::ir {
 namespace {
-
-llvm::Type* toLLVMType(ast::Type type, llvm::LLVMContext& context) {
-    switch (type) {
-    case ast::Type::Int:    return llvm::Type::getInt32Ty(context);
-    case ast::Type::IntPtr: return llvm::PointerType::getUnqual(context);
-    case ast::Type::Void:   return llvm::Type::getVoidTy(context);
-    }
-    llvm_unreachable("unknown AST type");
-}
-
-class ModuleEmitter {
-public:
-    ModuleEmitter(
-            const ast::Program& program,
-            const sema::Analysis& analysis,
-            llvm::Module& module)
-      : program(program),
-        analysis(analysis),
-        module(module) {}
-
-    llvm::Error emitFunctions();
-
-private:
-    void declareFunctions();
-
-    const ast::Program& program;
-    const sema::Analysis& analysis;
-    llvm::Module& module;
-    std::vector<llvm::Function*> functions;
-};
 
 struct PendingBlock {
     llvm::BasicBlock* entry;
@@ -91,8 +63,7 @@ private:
     llvm::Expected<llvm::Value*> emitExprNode(
         ast::ExprId id, const ast::Expr& expr);
     llvm::Value* emitBinary(const ast::Binary& binary);
-    llvm::Expected<llvm::Value*> emitCall(
-        ast::ExprId id, const ast::Call& call);
+    llvm::Value* emitCall(ast::ExprId id, const ast::Call& call);
     llvm::Error emitStore(llvm::Value* address, ast::ExprId source);
     llvm::Expected<llvm::AllocaInst*> variableAddress(ast::ExprId id) const;
 
@@ -118,19 +89,18 @@ FunctionEmitter::variableAddress(ast::ExprId id) const {
         "internal compiler error: missing variable binding");
 }
 
-llvm::Expected<llvm::Value*> FunctionEmitter::emitCall(
-        ast::ExprId id, const ast::Call& call) {
-    const sema::Binding& binding = analysis.expressions[id.idx].binding;
-    const sema::FunctionId* callee = std::get_if<sema::FunctionId>(&binding);
-    if (!callee)
-        return llvm::createStringError(
-            "LLVM IR emission does not yet support builtin '%s'",
-            call.callee.spelling.c_str());
-
+llvm::Value* FunctionEmitter::emitCall(ast::ExprId id, const ast::Call& call) {
     llvm::SmallVector<llvm::Value*, 4> arguments;
     for (ast::ExprId arg : call.arguments)
         arguments.push_back(values[arg.idx]);
-    return builder.CreateCall(functions[callee->idx], arguments);
+
+    const sema::Binding& binding = analysis.expressions[id.idx].binding;
+    if (const auto* callee = std::get_if<sema::FunctionId>(&binding))
+        return builder.CreateCall(functions[callee->idx], arguments);
+
+    llvm::FunctionCallee builtin = declareBuiltin(
+        *function.getParent(), std::get<sema::Builtin>(binding));
+    return builder.CreateCall(builtin, arguments);
 }
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
@@ -419,30 +389,12 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
     return llvm::Error::success();
 }
 
-void ModuleEmitter::declareFunctions() {
-    llvm::Type* intType = llvm::Type::getInt32Ty(module.getContext());
-    functions.reserve(program.functions.size());
-    for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
-        llvm::SmallVector<llvm::Type*, 4> types;
-        for (const ast::Parameter& param : definition.parameters)
-            types.push_back(toLLVMType(param.type, module.getContext()));
-
-        llvm::FunctionType* signature = llvm::FunctionType::get(
-            intType, types, /*isVarArg=*/false);
-        const auto linkage = (idx == analysis.entry.idx)
-            ? llvm::Function::ExternalLinkage
-            : llvm::Function::InternalLinkage;
-        llvm::Function* function = llvm::Function::Create(
-            signature, linkage, definition.name.spelling, module);
-        for (llvm::Argument& arg : function->args())
-            arg.setName(definition.parameters[arg.getArgNo()].name.spelling);
-        functions.push_back(function);
-    }
-}
-
-llvm::Error ModuleEmitter::emitFunctions() {
-    declareFunctions();
-
+llvm::Error emitFunctions(
+        const ast::Program& program,
+        const sema::Analysis& analysis,
+        llvm::Module& module) {
+    const std::vector<llvm::Function*> functions =
+        declareFunctions(program, analysis.entry, module);
     std::vector<llvm::Value*> values(program.expressions.size());
     for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
         FunctionEmitter emitter(
@@ -461,8 +413,7 @@ llvm::Error emit(
         llvm::raw_ostream& out) {
     llvm::LLVMContext context;
     llvm::Module module("cflat", context);
-    ModuleEmitter emitter(program, analysis, module);
-    if (llvm::Error err = emitter.emitFunctions())
+    if (llvm::Error err = emitFunctions(program, analysis, module))
         return err;
 
     std::string diagnostic;

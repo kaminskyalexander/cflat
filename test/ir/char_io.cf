@@ -1,0 +1,14 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    putchar(65);
+    return putchar(getchar());
+}
+
+// CHECK-LABEL: define i32 @main()
+// CHECK:           call i32 @putchar(i32 65)
+// CHECK-NEXT:      [[BYTE:%[0-9]+]] = call i32 @getchar()
+// CHECK-NEXT:      [[RESULT:%[0-9]+]] = call i32 @putchar(i32 [[BYTE]])
+// CHECK-NEXT:      ret i32 [[RESULT]]
+// CHECK-DAG:   declare i32 @putchar(i32)
+// CHECK-DAG:   declare i32 @getchar()

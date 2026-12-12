@@ -1,0 +1,28 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int cflat_alloc() {
+    return 2;
+}
+
+int main() {
+    int* p = alloc(cflat_alloc());
+    if (p != NULL) {
+        println(*p);
+    }
+    free(p);
+    return 0;
+}
+
+// The user function and the runtime wrapper have distinct symbols.
+// CHECK-LABEL: define internal i32 @.cflat_alloc()
+// CHECK-LABEL: define i32 @main()
+// CHECK:           [[SIZE:%[0-9]+]] = call i32 @.cflat_alloc()
+// CHECK-NEXT:      [[PTR:%[0-9]+]] = call ptr @cflat_alloc(i32 [[SIZE]])
+// CHECK-NEXT:      store ptr [[PTR]], ptr %p
+// CHECK:           [[VALUE:%[0-9]+]] = load i32, ptr
+// CHECK-NEXT:      call void @cflat_println(i32 [[VALUE]])
+// CHECK:           [[P:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      call void @free(ptr [[P]])
+// CHECK-DAG:   declare ptr @cflat_alloc(i32)
+// CHECK-DAG:   declare void @cflat_println(i32)
+// CHECK-DAG:   declare void @free(ptr)

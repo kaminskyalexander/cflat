@@ -32,6 +32,7 @@ add_subdirectory(src/ast)
 add_subdirectory(src/parser)
 add_subdirectory(src/sema)
 add_subdirectory(src/codegen)
+add_subdirectory(src/runtime runtime)
 
 # cflat binary
 add_executable(cflat src/main.cpp)
