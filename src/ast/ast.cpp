@@ -9,9 +9,9 @@ namespace cflat::ast {
 
 const char* typeName(Type type) {
     switch (type) {
-    case Type::Void:                    return "void";
-    case Type::Int:                     return "int";
-    case Type::IntPtr:                  return "int*";
+    case Type::Void:    return "void";
+    case Type::Int:     return "int";
+    case Type::IntPtr:  return "int*";
     }
     llvm_unreachable("unknown AST type");
 }
@@ -19,10 +19,10 @@ const char* typeName(Type type) {
 const char* spelling(UnaryOperator op) {
     using enum UnaryOperator;
     switch (op) {
-    case AddressOf:                     return "&";
-    case Dereference:                   return "*";
-    case Negate:                        return "-";
-    case Positive:                      return "+";
+    case AddressOf:     return "&";
+    case Dereference:   return "*";
+    case Negate:        return "-";
+    case Positive:      return "+";
     }
     llvm_unreachable("unknown unary operator");
 }
@@ -30,11 +30,11 @@ const char* spelling(UnaryOperator op) {
 const char* spelling(BinaryOperator op) {
     using enum BinaryOperator;
     switch (op) {
-    case Add:                           return "+";
-    case Subtract:                      return "-";
-    case Multiply:                      return "*";
-    case Divide:                        return "/";
-    case Remainder:                     return "%";
+    case Add:           return "+";
+    case Subtract:      return "-";
+    case Multiply:      return "*";
+    case Divide:        return "/";
+    case Remainder:     return "%";
     }
     llvm_unreachable("unknown binary operator");
 }
@@ -42,12 +42,12 @@ const char* spelling(BinaryOperator op) {
 const char* spelling(Comparison op) {
     using enum Comparison;
     switch (op) {
-    case Equal:                         return "==";
-    case NotEqual:                      return "!=";
-    case Less:                          return "<";
-    case LessEqual:                     return "<=";
-    case Greater:                       return ">";
-    case GreaterEqual:                  return ">=";
+    case Equal:         return "==";
+    case NotEqual:      return "!=";
+    case Less:          return "<";
+    case LessEqual:     return "<=";
+    case Greater:       return ">";
+    case GreaterEqual:  return ">=";
     }
     llvm_unreachable("unknown comparison operator");
 }
@@ -69,6 +69,9 @@ llvm::Error visitPostOrder(
         [&](const Call& call) {
             for (ExprId arg : llvm::reverse(call.arguments))
                 pending.push_back({arg});
+        },
+        [&](const LValueToRValue& conversion) {
+            pending.push_back({conversion.operand});
         },
         [&](const Unary& unary) {
             pending.push_back({unary.operand});
@@ -100,34 +103,37 @@ llvm::Error visitPostOrder(
 namespace {
 
 const char* name(UnaryOperator op) {
+    using enum UnaryOperator;
     switch (op) {
-    case UnaryOperator::AddressOf:      return "AddressOf";
-    case UnaryOperator::Dereference:    return "Dereference";
-    case UnaryOperator::Negate:         return "Negate";
-    case UnaryOperator::Positive:       return "Positive";
+    case AddressOf:     return "AddressOf";
+    case Dereference:   return "Dereference";
+    case Negate:        return "Negate";
+    case Positive:      return "Positive";
     }
     llvm_unreachable("unknown unary operator");
 }
 
 const char* name(BinaryOperator op) {
+    using enum BinaryOperator;
     switch (op) {
-    case BinaryOperator::Add:           return "Add";
-    case BinaryOperator::Subtract:      return "Subtract";
-    case BinaryOperator::Multiply:      return "Multiply";
-    case BinaryOperator::Divide:        return "Divide";
-    case BinaryOperator::Remainder:     return "Remainder";
+    case Add:           return "Add";
+    case Subtract:      return "Subtract";
+    case Multiply:      return "Multiply";
+    case Divide:        return "Divide";
+    case Remainder:     return "Remainder";
     }
     llvm_unreachable("unknown binary operator");
 }
 
 const char* name(Comparison op) {
+    using enum Comparison;
     switch (op) {
-    case Comparison::Equal:             return "Equal";
-    case Comparison::NotEqual:          return "NotEqual";
-    case Comparison::Less:              return "Less";
-    case Comparison::LessEqual:         return "LessEqual";
-    case Comparison::Greater:           return "Greater";
-    case Comparison::GreaterEqual:      return "GreaterEqual";
+    case Equal:         return "Equal";
+    case NotEqual:      return "NotEqual";
+    case Less:          return "Less";
+    case LessEqual:     return "LessEqual";
+    case Greater:       return "Greater";
+    case GreaterEqual:  return "GreaterEqual";
     }
     llvm_unreachable("unknown comparison operator");
 }
@@ -241,6 +247,11 @@ public:
         out << "Call " << call.callee.spelling << '\n';
         for (ExprId argument : llvm::reverse(call.arguments))
             pending.push_back({argument, indent});
+    }
+
+    void operator()(LValueToRValue conversion) {
+        out << "LValueToRValue\n";
+        pending.push_back({conversion.operand, indent});
     }
 
     void operator()(Unary unary) {

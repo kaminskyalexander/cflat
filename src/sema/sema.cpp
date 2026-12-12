@@ -1,4 +1,4 @@
-#include "sema/sema.h"
+#include "sema.h"
 
 #include <llvm/ADT/STLExtras.h>
 #include <llvm/ADT/SmallVector.h>
@@ -34,7 +34,7 @@ struct Signature {
 class Analyzer {
     using StmtStack = llvm::SmallVector<ast::StmtId, 16>;
 
-    const ast::Program& program;
+    ast::Program& program;
     Analysis result{};
     llvm::StringMap<Signature> functions;
     llvm::StringMap<ExprInfo> variables;
@@ -55,6 +55,9 @@ class Analyzer {
     llvm::Error checkWhile(const ast::WhileStmt& stmt, StmtStack& pending);
     llvm::Error checkCondition(const ast::Condition& condition);
     llvm::Error checkExpr(ExprId root);
+    llvm::Error checkRValue(ExprId root);
+    void convertToRValue(ExprId id);
+    void convertOperands(const ast::Expr& expr);
 
     /// Check that the expression `id` has the `expected` type.
     /// @param context
@@ -72,7 +75,7 @@ class Analyzer {
         const ast::Binary& binary, SourceSpan location) const;
 
 public:
-    explicit Analyzer(const ast::Program& program) : program(program) {
+    explicit Analyzer(ast::Program& program) : program(program) {
         result.expressions.resize(program.expressions.size());
         functions["alloc"]   = {Builtin::Alloc, IntPtr, {Int}};
         functions["free"]    = {Builtin::Free, Void, {IntPtr}};
@@ -145,7 +148,7 @@ llvm::Error Analyzer::checkFunction(const ast::Function& function) {
             return err;
         variables[param.name.spelling] = ExprInfo{
             .type       = param.type,
-            .assignable = true,
+            .valueKind  = ValueKind::LValue,
             .binding    = ParameterId{idx}};
     }
 
@@ -158,7 +161,7 @@ llvm::Error Analyzer::checkFunction(const ast::Function& function) {
             return err;
         variables[decl.name.spelling] = ExprInfo{
             .type       = decl.type,
-            .assignable = true,
+            .valueKind  = ValueKind::LValue,
             .binding    = LocalId{idx}};
     }
 
@@ -171,7 +174,7 @@ llvm::Error Analyzer::checkBlock(const ast::Block& block) {
     StmtStack pending;
     const auto check = llvm::makeVisitor(
         [&](const ast::Assignment& stmt) { return checkAssignment(stmt); },
-        [&](const ast::ExprStmt& stmt) { return checkExpr(stmt.expression); },
+        [&](const ast::ExprStmt& stmt) { return checkRValue(stmt.expression); },
         [&](const ast::IfStmt& stmt) { return checkIf(stmt, pending); },
         [&](const ast::WhileStmt& stmt) { return checkWhile(stmt, pending); });
 
@@ -189,7 +192,7 @@ llvm::Error Analyzer::checkAssignment(const ast::Assignment& assignment) {
     if (llvm::Error err = checkExpr(assignment.target))
         return err;
     const ExprInfo& target = info(assignment.target);
-    if (!target.assignable)
+    if (target.valueKind != ValueKind::LValue)
         return llvm::make_error<SemaError>(
             span(assignment.target),
             "left side of assignment is not assignable");
@@ -215,7 +218,7 @@ llvm::Error Analyzer::checkWhile(
 }
 
 llvm::Error Analyzer::checkCondition(const ast::Condition& condition) {
-    if (llvm::Error err = checkExpr(condition.lhs))
+    if (llvm::Error err = checkRValue(condition.lhs))
         return err;
     const Type lhs = info(condition.lhs).type;
     if (lhs == Void)
@@ -226,7 +229,7 @@ llvm::Error Analyzer::checkCondition(const ast::Condition& condition) {
 
 llvm::Error Analyzer::requireType(
         ExprId id, Type expected, llvm::StringRef context) {
-    if (llvm::Error err = checkExpr(id))
+    if (llvm::Error err = checkRValue(id))
         return err;
     const Type actual = info(id).type;
     if (actual != expected)
@@ -238,6 +241,42 @@ llvm::Error Analyzer::requireType(
     return llvm::Error::success();
 }
 
+void Analyzer::convertToRValue(ExprId id) {
+    const ExprInfo original = info(id);
+    if (original.valueKind == ValueKind::RValue)
+        return;
+
+    const ExprId operand{program.expressions.size()};
+    ast::Expr lvalue = std::move(program.expressions[id.idx]);
+    program.expressions[id.idx] = {ast::LValueToRValue{operand}, lvalue.span};
+    program.expressions.push_back(std::move(lvalue));
+    result.expressions[id.idx] = ExprInfo{original.type};
+    result.expressions.push_back(original);
+}
+
+void Analyzer::convertOperands(const ast::Expr& expr) {
+    llvm::SmallVector<ExprId, 2> operands;
+    if (const ast::Unary* unary = std::get_if<ast::Unary>(&expr.data)) {
+        if (unary->op != ast::UnaryOperator::AddressOf)
+            operands.push_back(unary->operand);
+    } else if (const ast::Binary* binary =
+                   std::get_if<ast::Binary>(&expr.data)) {
+        operands.push_back(binary->lhs);
+        operands.push_back(binary->rhs);
+    } else if (const ast::Call* call = std::get_if<ast::Call>(&expr.data)) {
+        llvm::append_range(operands, call->arguments);
+    }
+    for (ExprId operand : operands)
+        convertToRValue(operand);
+}
+
+llvm::Error Analyzer::checkRValue(ExprId root) {
+    if (llvm::Error err = checkExpr(root))
+        return err;
+    convertToRValue(root);
+    return llvm::Error::success();
+}
+
 llvm::Error Analyzer::checkExpr(ExprId root) {
     return ast::visitPostOrder(
         program, root, [&](ExprId id, const ast::Expr& expr) -> llvm::Error {
@@ -245,6 +284,7 @@ llvm::Error Analyzer::checkExpr(ExprId root) {
             if (!checked)
                 return checked.takeError();
             result.expressions[id.idx] = *checked;
+            convertOperands(expr);
             return llvm::Error::success();
         });
 }
@@ -253,10 +293,21 @@ llvm::Expected<ExprInfo> Analyzer::infer(const ast::Expr& expr) const {
     const auto inferType = llvm::makeVisitor(
         [](const ast::Number&) { return ExprInfo{Int}; },
         [](const ast::Null&) { return ExprInfo{IntPtr}; },
-        [&](const ast::Variable& var) { return lookupVariable(var.name); },
-        [&](const ast::Call& call) { return checkCall(call); },
-        [&](const ast::Unary& unary) { return checkUnary(unary); },
-        [&](const ast::Binary& binary) { return checkBinary(binary, expr.span); });
+        [&](const ast::Variable& var) {
+            return lookupVariable(var.name);
+        },
+        [&](const ast::Call& call) {
+            return checkCall(call);
+        },
+        [&](const ast::LValueToRValue& conversion) {
+            return ExprInfo{info(conversion.operand).type};
+        },
+        [&](const ast::Unary& unary) {
+            return checkUnary(unary);
+        },
+        [&](const ast::Binary& binary) {
+            return checkBinary(binary, expr.span);
+        });
     return std::visit<llvm::Expected<ExprInfo>>(inferType, expr.data);
 }
 
@@ -306,7 +357,7 @@ llvm::Expected<ExprInfo> Analyzer::checkCall(const ast::Call& call) const {
     }
     return ExprInfo{
         .type       = signature.result,
-        .assignable = false,
+        .valueKind  = ValueKind::RValue,
         .binding    = signature.binding};
 }
 
@@ -315,7 +366,7 @@ llvm::Expected<ExprInfo> Analyzer::checkUnary(const ast::Unary& unary) const {
     const ExprInfo& operand = info(unary.operand);
     switch (unary.op) {
     case AddressOf:
-        if (!operand.assignable || operand.type != Int)
+        if (operand.valueKind != ValueKind::LValue || operand.type != Int)
             return llvm::make_error<SemaError>(
                 span(unary.operand),
                 llvm::formatv(
@@ -329,8 +380,8 @@ llvm::Expected<ExprInfo> Analyzer::checkUnary(const ast::Unary& unary) const {
                     "'{0}' requires 'int*', got '{1}'",
                     spelling(unary.op), typeName(operand.type)));
         return ExprInfo{
-            .type       = Int,
-            .assignable = true};
+            .type      = Int,
+            .valueKind = ValueKind::LValue};
     case Negate:
     case Positive:
         if (operand.type != Int)
@@ -380,7 +431,7 @@ llvm::Expected<ExprInfo> Analyzer::checkBinary(
 
 } // namespace
 
-llvm::Expected<Analysis> analyze(const ast::Program& program) {
+llvm::Expected<Analysis> analyze(ast::Program& program) {
     return Analyzer(program).run();
 }
 

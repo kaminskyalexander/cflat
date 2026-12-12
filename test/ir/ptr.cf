@@ -1,0 +1,22 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int x = 10;
+    int* p = &x;
+    *p = *p + 32;
+    return x;
+}
+
+// Store the address of x directly in p.
+// CHECK:           %p = alloca ptr
+// CHECK-NEXT:      store i32 10, ptr %x
+// CHECK-NEXT:      store ptr %x, ptr %p
+
+// Load the destination pointer first. Only the RHS emits an i32 load.
+// CHECK-NEXT:      [[DEST:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      [[SRC:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      [[OLD:%[0-9]+]] = load i32, ptr [[SRC]]
+// CHECK-NEXT:      [[NEW:%[0-9]+]] = add nsw i32 [[OLD]], 32
+// CHECK-NEXT:      store i32 [[NEW]], ptr [[DEST]]
+// CHECK-NEXT:      [[X:%[0-9]+]] = load i32, ptr %x
+// CHECK-NEXT:      ret i32 [[X]]

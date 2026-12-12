@@ -1,0 +1,28 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int update(int* p, int value) {
+    *p = value;
+    p = &value;
+    *p = 2;
+    return value;
+}
+
+int main() {
+    int x = 0;
+    int y = update(&x, 40);
+    return x + y;
+}
+
+// Store through p, then store the address of value in the slot for p.
+// CHECK-LABEL: define internal i32 @update(ptr %p, i32 %value) {
+// CHECK:           %p.addr = alloca ptr
+// CHECK:           store ptr %p, ptr %p.addr
+// CHECK:           [[P:%[0-9]+]] = load ptr, ptr %p.addr
+// CHECK-NEXT:      [[V:%[0-9]+]] = load i32, ptr %value.addr
+// CHECK-NEXT:      store i32 [[V]], ptr [[P]]
+// CHECK-NEXT:      store ptr %value.addr, ptr %p.addr
+// CHECK-NEXT:      [[LOCAL:%[0-9]+]] = load ptr, ptr %p.addr
+// CHECK-NEXT:      store i32 2, ptr [[LOCAL]]
+
+// CHECK-LABEL: define i32 @main() {
+// CHECK:           call i32 @update(ptr %x, i32 40)

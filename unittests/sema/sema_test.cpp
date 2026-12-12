@@ -30,16 +30,22 @@ TEST(Sema, ResolvesShadowedNamesAfterInitializers) {
     ASSERT_EQ(expressions.size(), program->expressions.size());
     ASSERT_EQ(result->entry.idx, 1u);
 
-    // Dereferencing the pointer parameter yields an assignable integer.
-    const ast::ExprId deref = program->functions.front().returnExpr;
-    const auto& unary =
-        std::get<ast::Unary>(program->expressions[deref.idx].data);
-    const sema::ExprInfo& param = expressions[unary.operand.idx];
+    // Returning *p reads the pointer, then the integer it points to.
+    const ast::ExprId returned = program->functions.front().returnExpr;
+    EXPECT_EQ(expressions[returned.idx].valueKind, sema::ValueKind::RValue);
+    EXPECT_EQ(expressions[returned.idx].type, ast::Type::Int);
+    const ast::ExprId deref = std::get<ast::LValueToRValue>(
+        program->expressions[returned.idx].data).operand;
+    const auto& unary = std::get<ast::Unary>(
+        program->expressions[deref.idx].data);
+    const ast::ExprId pointer = std::get<ast::LValueToRValue>(
+        program->expressions[unary.operand.idx].data).operand;
+    const sema::ExprInfo& param = expressions[pointer.idx];
     EXPECT_EQ(std::get<sema::ParameterId>(param.binding).idx, 0);
     EXPECT_EQ(param.type, ast::Type::IntPtr);
-    EXPECT_TRUE(param.assignable);
+    EXPECT_EQ(param.valueKind, sema::ValueKind::LValue);
     EXPECT_EQ(expressions[deref.idx].type, ast::Type::Int);
-    EXPECT_TRUE(expressions[deref.idx].assignable);
+    EXPECT_EQ(expressions[deref.idx].valueKind, sema::ValueKind::LValue);
 
     // The call refers to the function, the return to the new local.
     const ast::Function& main = program->functions[result->entry.idx];
@@ -47,10 +53,12 @@ TEST(Sema, ResolvesShadowedNamesAfterInitializers) {
     EXPECT_EQ(std::get<sema::Builtin>(input.binding), sema::Builtin::GetChar);
     const auto& call = expressions[main.declarations[1].initializer.idx];
     EXPECT_EQ(std::get<sema::FunctionId>(call.binding).idx, 0);
-    EXPECT_FALSE(call.assignable);
-    const auto& local = expressions[main.returnExpr.idx];
+    EXPECT_EQ(call.valueKind, sema::ValueKind::RValue);
+    const ast::ExprId variable = std::get<ast::LValueToRValue>(
+        program->expressions[main.returnExpr.idx].data).operand;
+    const auto& local = expressions[variable.idx];
     EXPECT_EQ(std::get<sema::LocalId>(local.binding).idx, 1);
-    EXPECT_TRUE(local.assignable);
+    EXPECT_EQ(local.valueKind, sema::ValueKind::LValue);
 }
 
 } // namespace

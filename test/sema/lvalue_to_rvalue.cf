@@ -1,0 +1,28 @@
+// RUN: %cflat --dump-checked-ast "%s" | FileCheck --match-full-lines "%s"
+
+int main() {
+    int x = 10;
+    int* p = &x;
+    *p = *p + 1;
+    return x;
+}
+
+// Taking x's address does not read x.
+// CHECK:         Decl int* p
+// CHECK-NEXT:      AddressOf
+// CHECK-NEXT:        Variable x
+
+// Both sides read p. Only the right side reads the pointed-to integer.
+// CHECK-NEXT:    Assignment
+// CHECK-NEXT:      Dereference
+// CHECK-NEXT:        LValueToRValue
+// CHECK-NEXT:          Variable p
+// CHECK-NEXT:      Add
+// CHECK-NEXT:        LValueToRValue
+// CHECK-NEXT:          Dereference
+// CHECK-NEXT:            LValueToRValue
+// CHECK-NEXT:              Variable p
+// CHECK-NEXT:        Number 1
+// CHECK-NEXT:    Return
+// CHECK-NEXT:      LValueToRValue
+// CHECK-NEXT:        Variable x

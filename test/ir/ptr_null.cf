@@ -1,0 +1,18 @@
+// RUN: %cflat "%s" | FileCheck "%s"
+
+int main() {
+    int* p = NULL;
+    int* q = &*p;
+    int x = 42;
+    q = &x;
+    return *q;
+}
+
+// &*p copies the pointer with no intervening i32 load.
+// CHECK:           store ptr null, ptr %p
+// CHECK-NEXT:      [[P:%[0-9]+]] = load ptr, ptr %p
+// CHECK-NEXT:      store ptr [[P]], ptr %q
+// CHECK:           store ptr %x, ptr %q
+// CHECK-NEXT:      [[Q:%[0-9]+]] = load ptr, ptr %q
+// CHECK-NEXT:      [[VALUE:%[0-9]+]] = load i32, ptr [[Q]]
+// CHECK-NEXT:      ret i32 [[VALUE]]

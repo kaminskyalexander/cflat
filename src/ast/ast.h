@@ -64,8 +64,16 @@ struct Binary {
     ExprId rhs;
 };
 
+/// Implicit conversion inserted by semantic analysis.
+struct LValueToRValue {
+    ExprId operand;
+};
+
 struct Expr {
-    std::variant<Number, Null, Variable, Call, Unary, Binary> data;
+    using Data = std::variant<
+        Number, Null, Variable, Call, Unary, Binary, LValueToRValue>;
+
+    Data data;
     SourceSpan span;
 };
 

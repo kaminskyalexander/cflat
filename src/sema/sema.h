@@ -31,9 +31,11 @@ struct FunctionId {
 using Binding = std::variant<
     std::monostate, ParameterId, LocalId, FunctionId, Builtin>;
 
+enum class ValueKind { LValue, RValue };
+
 struct ExprInfo {
     ast::Type type;
-    bool assignable = false;
+    ValueKind valueKind = ValueKind::RValue;
     Binding binding = {};
 };
 
@@ -59,7 +61,8 @@ private:
     std::string diagnostic;
 };
 
-/// Resolve names and type-check a complete translation unit.
-[[nodiscard]] llvm::Expected<Analysis> analyze(const ast::Program& program);
+/// Resolve names, check types, and insert implicit conversions in place.
+/// @note On error, the AST may be partially transformed.
+[[nodiscard]] llvm::Expected<Analysis> analyze(ast::Program& program);
 
 } // namespace cflat::sema

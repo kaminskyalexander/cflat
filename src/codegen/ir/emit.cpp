@@ -5,6 +5,7 @@
 #include <llvm/ADT/SmallVector.h>
 #include <llvm/IR/Argument.h>
 #include <llvm/IR/BasicBlock.h>
+#include <llvm/IR/Constants.h>
 #include <llvm/IR/Function.h>
 #include <llvm/IR/IRBuilder.h>
 #include <llvm/IR/LLVMContext.h>
@@ -21,6 +22,15 @@
 namespace cflat::codegen::ir {
 namespace {
 
+llvm::Type* toLLVMType(ast::Type type, llvm::LLVMContext& context) {
+    switch (type) {
+    case ast::Type::Int:    return llvm::Type::getInt32Ty(context);
+    case ast::Type::IntPtr: return llvm::PointerType::getUnqual(context);
+    case ast::Type::Void:   return llvm::Type::getVoidTy(context);
+    }
+    llvm_unreachable("unknown AST type");
+}
+
 class ModuleEmitter {
 public:
     ModuleEmitter(
@@ -34,7 +44,7 @@ public:
     llvm::Error emitFunctions();
 
 private:
-    llvm::Error declareFunctions();
+    void declareFunctions();
 
     const ast::Program& program;
     const sema::Analysis& analysis;
@@ -103,7 +113,7 @@ FunctionEmitter::variableAddress(ast::ExprId id) const {
     if (const sema::LocalId* local = std::get_if<sema::LocalId>(&binding))
         return locals[local->idx];
     return llvm::createStringError(
-        "LLVM IR emission currently supports only variable addresses");
+        "internal compiler error: missing variable binding");
 }
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitCall(
@@ -126,11 +136,16 @@ llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
     if (const ast::Number* number = std::get_if<ast::Number>(&expr.data))
         return builder.getInt32(number->value);
 
-    if (std::holds_alternative<ast::Variable>(expr.data)) {
-        llvm::Expected<llvm::AllocaInst*> address = variableAddress(id);
-        if (!address)
-            return address.takeError();
-        return builder.CreateLoad(builder.getInt32Ty(), *address);
+    if (std::holds_alternative<ast::Null>(expr.data))
+        return llvm::ConstantPointerNull::get(builder.getPtrTy());
+
+    if (std::holds_alternative<ast::Variable>(expr.data))
+        return variableAddress(id);
+
+    if (const auto* read = std::get_if<ast::LValueToRValue>(&expr.data)) {
+        llvm::Type* type = toLLVMType(
+            analysis.expressions[id.idx].type, builder.getContext());
+        return builder.CreateLoad(type, values[read->operand.idx]);
     }
 
     if (const ast::Call* call = std::get_if<ast::Call>(&expr.data))
@@ -138,13 +153,23 @@ llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
 
     if (const ast::Unary* unary = std::get_if<ast::Unary>(&expr.data)) {
         llvm::Value* operand = values[unary->operand.idx];
-        if (unary->op == ast::UnaryOperator::Positive)
+        using enum ast::UnaryOperator;
+        switch (unary->op) {
+        case AddressOf:
+        case Dereference:
+        case Positive:
             return operand;
-        if (unary->op == ast::UnaryOperator::Negate)
+        case Negate:
             return builder.CreateNSWNeg(operand);
+        }
     }
 
     if (const ast::Binary* binary = std::get_if<ast::Binary>(&expr.data)) {
+        if (analysis.expressions[binary->lhs.idx].type == ast::Type::IntPtr ||
+            analysis.expressions[binary->rhs.idx].type == ast::Type::IntPtr)
+            return llvm::createStringError(
+                "LLVM IR emission does not yet support pointer arithmetic");
+
         using enum ast::BinaryOperator;
         llvm::Value* lhs = values[binary->lhs.idx];
         llvm::Value* rhs = values[binary->rhs.idx];
@@ -159,8 +184,7 @@ llvm::Expected<llvm::Value*> FunctionEmitter::emitExprNode(
         }
     }
 
-    return llvm::createStringError(
-        "LLVM IR emission currently supports only integer arithmetic");
+    llvm_unreachable("unknown expression kind");
 }
 
 llvm::Expected<llvm::Value*> FunctionEmitter::emitExpr(ast::ExprId root) {
@@ -309,8 +333,8 @@ llvm::Error FunctionEmitter::emitBlock(
 
         if (const ast::Assignment* assignment =
                 std::get_if<ast::Assignment>(&stmt.data)) {
-            llvm::Expected<llvm::AllocaInst*> address =
-                variableAddress(assignment->target);
+            llvm::Expected<llvm::Value*> address =
+                emitExpr(assignment->target);
             if (!address)
                 return address.takeError();
             if (llvm::Error err = emitStore(*address, assignment->value))
@@ -338,11 +362,9 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
 
     locals.reserve(definition.declarations.size());
     for (const ast::Decl& decl : definition.declarations) {
-        if (decl.type != ast::Type::Int)
-            return llvm::createStringError(
-                "LLVM IR emission currently supports only int locals");
-        locals.push_back(builder.CreateAlloca(
-            builder.getInt32Ty(), nullptr, decl.name.spelling));
+        llvm::Type* type = toLLVMType(decl.type, builder.getContext());
+        locals.push_back(
+            builder.CreateAlloca(type, nullptr, decl.name.spelling));
     }
 
     for (llvm::Argument& arg : function.args())
@@ -371,17 +393,13 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
     return llvm::Error::success();
 }
 
-llvm::Error ModuleEmitter::declareFunctions() {
+void ModuleEmitter::declareFunctions() {
     llvm::Type* intType = llvm::Type::getInt32Ty(module.getContext());
     functions.reserve(program.functions.size());
     for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
         llvm::SmallVector<llvm::Type*, 4> types;
-        for (const ast::Parameter& param : definition.parameters) {
-            if (param.type != ast::Type::Int)
-                return llvm::createStringError(
-                    "LLVM IR emission currently supports only int parameters");
-            types.push_back(intType);
-        }
+        for (const ast::Parameter& param : definition.parameters)
+            types.push_back(toLLVMType(param.type, module.getContext()));
 
         llvm::FunctionType* signature = llvm::FunctionType::get(
             intType, types, /*isVarArg=*/false);
@@ -394,12 +412,10 @@ llvm::Error ModuleEmitter::declareFunctions() {
             arg.setName(definition.parameters[arg.getArgNo()].name.spelling);
         functions.push_back(function);
     }
-    return llvm::Error::success();
 }
 
 llvm::Error ModuleEmitter::emitFunctions() {
-    if (llvm::Error err = declareFunctions())
-        return err;
+    declareFunctions();
 
     std::vector<llvm::Value*> values(program.expressions.size());
     for (const auto& [idx, definition] : llvm::enumerate(program.functions)) {
