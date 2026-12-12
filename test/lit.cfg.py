@@ -12,6 +12,7 @@ config.suffixes = [".cf", ".test"]
 config.excludes = ["inputs"]
 
 config.substitutions.extend([
+    ("%llc", f'"{config.llc}"'),
     ("FileCheck", f'"{config.filecheck}"'),
     ("%cflat", f'"{config.cflat}"'),
 ])

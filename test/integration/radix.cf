@@ -1,0 +1,18 @@
+// RUN: cat "%S/../lexer/inputs/radix.cf" "%s" > "%t.cf"
+// RUN: %cflat "%t.cf" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" | FileCheck "%s" '--implicit-check-not={{.}}'
+
+int main() {
+    entry(0, 10);
+    entry(42, 2);
+    entry(255, 16);
+    entry(35, 36);
+    return entry(-1, 10) + entry(1, 1) + entry(1, 37);
+}
+
+// CHECK:       stdout: 0\n
+// CHECK-SAME:          101010\n
+// CHECK-SAME:          FF\n
+// CHECK-SAME:          Z\n
+// CHECK-NEXT:  exit:   5

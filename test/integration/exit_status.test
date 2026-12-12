@@ -1,0 +1,55 @@
+# RUN: %cflat "%S/../ir/ptr_arithmetic.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=PTR-ARITHMETIC
+
+# PTR-ARITHMETIC:       stdout:
+# PTR-ARITHMETIC-NEXT:  exit:   42
+
+# RUN: %cflat "%S/../ir/ptr_comparison.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=PTR-COMPARISON
+
+# PTR-COMPARISON:       stdout:
+# PTR-COMPARISON-NEXT:  exit:   63
+
+# RUN: %cflat "%S/../ir/ptr_parameter.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=PTR-PARAMETER
+
+# PTR-PARAMETER:        stdout:
+# PTR-PARAMETER-NEXT:   exit:   42
+
+# RUN: %cflat "%S/../ir/recursion.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=RECURSION
+
+# RECURSION:            stdout:
+# RECURSION-NEXT:       exit:   120
+
+# RUN: %cflat "%S/../ir/nested_while.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=NESTED-WHILE
+
+# NESTED-WHILE:         stdout:
+# NESTED-WHILE-NEXT:    exit:   6
+
+# RUN: %cflat "%S/../ir/ptr_null.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=PTR-NULL
+
+# PTR-NULL:             stdout:
+# PTR-NULL-NEXT:        exit:   42
+
+# RUN: %cflat "%S/../ir/functions.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=FUNCTIONS
+
+# FUNCTIONS:            stdout:
+# FUNCTIONS-NEXT:       exit:   42
+
+# RUN: %cflat "%S/../ir/runtime.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=RUNTIME
+
+# RUNTIME:              stdout: 0\n
+# RUNTIME-NEXT:         exit:   0

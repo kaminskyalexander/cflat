@@ -1,0 +1,22 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" | FileCheck "%s" --match-full-lines
+
+int main() {
+    int x = -1;
+    int y = 0;
+    while (x > 0) { y = 1; }
+    if (x < 0) {
+        if (x <= -1) { y = 40; }
+    } else {
+        y = 1;
+    }
+    if (0 > x) { y = y + 1; }
+    if (0 >= x) { y = y + 1; }
+    if (x != -1) { y = 1; }
+    if (y == 42) { println(y); }
+    return 0;
+}
+
+// CHECK:       stdout: 42\n
+// CHECK-NEXT:  exit:   0

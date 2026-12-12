@@ -1,0 +1,22 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" --stdin 'A\x00\xff' | FileCheck "%s" --match-full-lines
+// RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=EOF
+
+int main() {
+    int byte = getchar();
+    int count = 0;
+    while (byte >= 0) {
+        if (putchar(byte + 256) == byte) {
+            count = count + 1;
+        }
+        byte = getchar();
+    }
+    return count;
+}
+
+// CHECK:       stdout: A\x00\xff
+// CHECK-NEXT:  exit:   3
+
+// EOF:         stdout:
+// EOF-NEXT:    exit:   0

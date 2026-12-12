@@ -1,0 +1,32 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" | FileCheck "%s" '--implicit-check-not={{.}}'
+
+int main() {
+    int* data = alloc(3);
+    int* p = data;
+    int status = 0;
+    if (data != NULL) {
+        while (p < data + 3) {
+            println(*p);
+            *p = 20 + (p - data);
+            p = p + 1;
+        }
+        println(*data + *(p - 1));
+        println(data - (2 + data));
+        free(data);
+    } else {
+        status = 1;
+    }
+    if (alloc(0) != NULL) { status = 2; }
+    if (alloc(-1) != NULL) { status = 3; }
+    free(NULL);
+    return status;
+}
+
+// CHECK:       stdout: 0\n
+// CHECK-SAME:          0\n
+// CHECK-SAME:          0\n
+// CHECK-SAME:          42\n
+// CHECK-SAME:          -2\n
+// CHECK-NEXT:  exit:   0

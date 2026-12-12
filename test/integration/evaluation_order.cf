@@ -1,0 +1,24 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" | FileCheck "%s" --match-full-lines
+
+int mark(int n) {
+    putchar(48 + n);
+    return n;
+}
+
+int sum(int a, int b) {
+    return a + b;
+}
+
+int main() {
+    int result = sum(mark(1), mark(2)) + mark(3);
+    if (mark(4) < mark(5)) {
+        *(&result + (mark(6) - 6)) = result * mark(7);
+    }
+    mark(8);
+    return result;
+}
+
+// CHECK:       stdout: 12345678
+// CHECK-NEXT:  exit:   42

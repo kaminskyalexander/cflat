@@ -1,0 +1,29 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" --stdin 'ABCDEFGHIJKLMNOP' | FileCheck "%s" --match-full-lines
+
+int main() {
+    int a = getchar();
+    int b = getchar();
+    int c = getchar();
+    int d = getchar();
+    int e = getchar();
+    int f = getchar();
+    int g = getchar();
+    int h = getchar();
+    int i = getchar();
+    int j = getchar();
+    int k = getchar();
+    int l = getchar();
+    int m = getchar();
+    int n = getchar();
+    int o = getchar();
+    int p = getchar();
+
+    println(a + b + c + d + e + f + g + h
+            + i + j + k + l + m + n + o + p);
+    return 0;
+}
+
+// CHECK:       stdout: 1160\n
+// CHECK-NEXT:  exit:   0

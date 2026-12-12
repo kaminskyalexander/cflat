@@ -1,0 +1,17 @@
+// RUN: %cflat "%s" | %llc -filetype=obj -o "%t.o"
+// RUN: %ld "%t.o" %libcflat -lc -o "%t"
+// RUN: %run "%t" | FileCheck "%s" '--implicit-check-not={{.}}'
+
+int main() {
+    println(-2147483647 - 1);
+    println(2147483647);
+    println(-7 / 3);
+    println(-7 % 3);
+    return 0;
+}
+
+// CHECK:       stdout: -2147483648\n
+// CHECK-SAME:          2147483647\n
+// CHECK-SAME:          -2\n
+// CHECK-SAME:          -1\n
+// CHECK-NEXT:  exit:   0

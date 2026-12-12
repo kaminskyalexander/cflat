@@ -1,4 +1,10 @@
 config.cflat = r"$<TARGET_FILE:cflat>"
+config.integration = @integration_enabled@
+config.llc = r"@LLC_EXECUTABLE@"
+config.ld = r"@CMAKE_LINKER@"
+config.loader = r"@DYNAMIC_LOADER@"
+config.crt1 = r"@CRT1_OBJECT@"
+config.runtime = r"$<TARGET_FILE:cflat_runtime>"
 config.filecheck = r"@FILECHECK_EXECUTABLE@"
 
 lit_config.load_config(config, r"@CMAKE_CURRENT_SOURCE_DIR@/lit.cfg.py")
