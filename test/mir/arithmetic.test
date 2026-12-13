@@ -1,0 +1,4 @@
+# RUN: %cflat --emit-mir "%S/../ir/arithmetic.cf" | FileCheck "%s"
+
+# CHECK:        [[PRODUCT:%[0-9]+]]:gr32 = IMUL32rr
+# CHECK-NEXT:   {{%[0-9]+}}:gr32 = ADD32rr {{%[0-9]+}}, [[PRODUCT]]

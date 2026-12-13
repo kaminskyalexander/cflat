@@ -1,0 +1,11 @@
+# RUN: %cflat --emit-mir "%S/../ir/while.cf" | FileCheck "%s"
+
+# CHECK:        JMP_1 %bb.[[HEADER:[0-9]+]]
+# CHECK:        bb.[[HEADER]]:
+# CHECK:        CMP32rr
+# CHECK-NEXT:   JCC_1 %bb.[[BODY:[0-9]+]], 12, implicit $eflags
+# CHECK-NEXT:   JMP_1 %bb.[[EXIT:[0-9]+]]
+# CHECK:        bb.[[BODY]]:
+# CHECK:        JMP_1 %bb.[[HEADER]]
+# CHECK:        bb.[[EXIT]]:
+# CHECK:        RET 0, $eax

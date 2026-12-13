@@ -1,5 +1,6 @@
 #include "emit_parser_tables.h"
 #include "emit_token_kinds.h"
+#include "emit_x86.h"
 #include "grammar.h"
 #include "lr0.h"
 #include "slr1.h"
@@ -21,7 +22,7 @@
 namespace cflat::tblgen {
 namespace {
 
-enum class OutputMode { None, DumpGrammar, TokenKinds, ParserTables };
+enum class OutputMode { None, DumpGrammar, TokenKinds, ParserTables, X86 };
 
 llvm::cl::opt<OutputMode> outputMode(
     llvm::cl::desc("Output mode"),
@@ -31,7 +32,9 @@ llvm::cl::opt<OutputMode> outputMode(
         clEnumValN(OutputMode::TokenKinds, "gen-token-kinds",
                    "Emit the lexer token kinds and their names"),
         clEnumValN(OutputMode::ParserTables, "gen-parser-tables",
-                   "Emit the SLR(1) parser tables and production kinds")),
+                   "Emit the SLR(1) parser tables and production kinds"),
+        clEnumValN(OutputMode::X86, "gen-x86",
+                   "Emit X86 selector members and initialization")),
     llvm::cl::init(OutputMode::None));
 
 void printItem(
@@ -120,6 +123,8 @@ bool emitOutput(
         emitTokenKinds(output, records);
         return false;
     }
+    if (outputMode == OutputMode::X86)
+        return emitX86(output, records);
 
     const llvm::ArrayRef<const llvm::Record *> grammars =
         records.getAllDerivedDefinitionsIfDefined("Grammar");

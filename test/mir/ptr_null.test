@@ -1,0 +1,17 @@
+# RUN: %cflat --emit-mir "%S/../ir/ptr_null.cf" | FileCheck "%s"
+
+# CHECK:        [[P:%[0-9]+]]:gr64 = LEA64r %stack.0
+# CHECK-NEXT:   [[NULL:%[0-9]+]]:gr64 = MOV64ri 0
+# CHECK-NEXT:   MOV64mr [[P]], 1, $noreg, 0, $noreg, [[NULL]]
+
+# &*p copies the pointer with no intervening 32-bit load.
+# CHECK:        [[Q:%[0-9]+]]:gr64 = LEA64r %stack.1
+# CHECK-NEXT:   [[PTR:%[0-9]+]]:gr64 = MOV64rm [[P]],
+# CHECK-NEXT:   MOV64mr [[Q]], 1, $noreg, 0, $noreg, [[PTR]]
+
+# CHECK:        [[X:%[0-9]+]]:gr64 = LEA64r %stack.2
+# CHECK:        MOV32mr [[X]],
+# CHECK-NEXT:   MOV64mr [[Q]], 1, $noreg, 0, $noreg, [[X]]
+# CHECK-NEXT:   [[ADDR:%[0-9]+]]:gr64 = MOV64rm [[Q]],
+# CHECK-NEXT:   [[VALUE:%[0-9]+]]:gr32 = MOV32rm [[ADDR]],
+# CHECK-NEXT:   $eax = COPY [[VALUE]]

@@ -1,0 +1,20 @@
+# RUN: %cflat --emit-mir "%S/../ir/nested_if.cf" | FileCheck "%s"
+
+# The outer false edge branches directly to the outer merge.
+# CHECK:        JCC_1 %bb.[[OUTER:[0-9]+]], 4,
+# CHECK-NEXT:   JMP_1 %bb.[[END:[0-9]+]]
+# CHECK:        bb.[[OUTER]]:
+# CHECK:        JCC_1 %bb.[[THEN:[0-9]+]], 5,
+# CHECK-NEXT:   JMP_1 %bb.[[ELSE:[0-9]+]]
+# CHECK:        bb.[[THEN]]:
+# CHECK:        JMP_1 %bb.[[MERGE:[0-9]+]]
+# CHECK:        bb.[[ELSE]]:
+# CHECK:        MOV32mr [[X:%[0-9]+]],
+# CHECK-NEXT:   JMP_1 %bb.[[MERGE]]
+
+# The inner merge stores to x before branching to the outer merge.
+# CHECK:        bb.[[MERGE]]:
+# CHECK:        MOV32mr [[X]],
+# CHECK-NEXT:   JMP_1 %bb.[[END]]
+# CHECK:        bb.[[END]]:
+# CHECK:        RET 0, $eax

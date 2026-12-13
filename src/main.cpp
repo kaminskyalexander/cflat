@@ -1,5 +1,6 @@
 #include "ast/ast.h"
 #include "codegen/ir/emit.h"
+#include "codegen/mir/emit.h"
 #include "lexer/lexer.h"
 #include "parser/parser.h"
 #include "sema/sema.h"
@@ -45,6 +46,9 @@ int main(int argc, char* argv[]) {
     llvm::cl::opt<bool> dumpCheckedAST(
         "dump-checked-ast", llvm::cl::desc("Print the AST after type checking"),
         llvm::cl::cat(options));
+    llvm::cl::opt<bool> emitMIR(
+        "emit-mir", llvm::cl::desc("Print selected x86-64 Machine IR"),
+        llvm::cl::cat(options));
     llvm::cl::opt<bool> checkOnly(
         "check", llvm::cl::desc("Stop after semantic analysis"),
         llvm::cl::cat(options));
@@ -52,6 +56,11 @@ int main(int argc, char* argv[]) {
     llvm::cl::ParseCommandLineOptions(argc, argv, "C Flat compiler\n");
 
     const std::string& path = sourcePath.getValue();
+    if (emitMIR && (dumpTokens || dumpAST || dumpCheckedAST || checkOnly)) {
+        llvm::WithColor::error()
+            << "--emit-mir cannot be combined with dump options or --check\n";
+        return 1;
+    }
     auto source = llvm::MemoryBuffer::getFile(path);
     if (!source) {
         llvm::WithColor::error()
@@ -116,6 +125,10 @@ int main(int argc, char* argv[]) {
 
     // Code generation
     llvm::ExitOnError exitOnError("cflat: ");
-    exitOnError(cflat::codegen::ir::emit(
-        *program, *analysis, llvm::outs()));
+    if (emitMIR)
+        exitOnError(cflat::codegen::mir::emit(
+            *program, *analysis, llvm::outs()));
+    else
+        exitOnError(cflat::codegen::ir::emit(
+            *program, *analysis, llvm::outs()));
 }

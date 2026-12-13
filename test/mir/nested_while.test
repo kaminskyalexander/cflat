@@ -1,0 +1,27 @@
+# RUN: %cflat --emit-mir "%S/../ir/nested_while.cf" | FileCheck "%s"
+
+# CHECK:        JMP_1 %bb.[[HEADER:[0-9]+]]
+# CHECK:        bb.[[HEADER]]:
+# CHECK:        JCC_1 %bb.[[BODY:[0-9]+]], 12,
+# CHECK-NEXT:   JMP_1 %bb.[[END:[0-9]+]]
+# CHECK:        bb.[[BODY]]:
+# CHECK:        JCC_1 %bb.[[THEN:[0-9]+]], 4,
+# CHECK-NEXT:   JMP_1 %bb.[[MERGE:[0-9]+]]
+
+# The inner loop exit branches to the if merge.
+# CHECK:        bb.[[THEN]]:
+# CHECK:        JMP_1 %bb.[[COND:[0-9]+]]
+# CHECK:        bb.[[COND]]:
+# CHECK:        JCC_1 %bb.[[INNER:[0-9]+]], 12,
+# CHECK-NEXT:   JMP_1 %bb.[[EXIT:[0-9]+]]
+# CHECK:        bb.[[INNER]]:
+# CHECK:        JMP_1 %bb.[[COND]]
+# CHECK:        bb.[[EXIT]]:
+# CHECK:        JMP_1 %bb.[[MERGE]]
+
+# The if merge stores to x before branching to the outer loop header.
+# CHECK:        bb.[[MERGE]]:
+# CHECK:        MOV32mr
+# CHECK-NEXT:   JMP_1 %bb.[[HEADER]]
+# CHECK:        bb.[[END]]:
+# CHECK:        RET 0, $eax

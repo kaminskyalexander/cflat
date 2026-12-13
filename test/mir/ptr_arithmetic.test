@@ -1,0 +1,27 @@
+# RUN: %cflat --emit-mir "%S/../ir/ptr_arithmetic.cf" | FileCheck "%s"
+
+# Both p + 1 and 1 + p use p as the LEA base and 1 as the index.
+# CHECK:        [[P:%[0-9]+]]:gr64 = MOV64rm [[SLOT:%[0-9]+]],
+# CHECK-NEXT:   [[I:%[0-9]+]]:gr32 = MOV32ri 1
+# CHECK-NEXT:   [[N:%[0-9]+]]:gr64_nosp = MOVSX64rr32 [[I]]
+# CHECK-NEXT:   LEA64r [[P]], 4, [[N]],
+# CHECK:        [[J:%[0-9]+]]:gr32 = MOV32ri 1
+# CHECK-NEXT:   [[BASE:%[0-9]+]]:gr64 = MOV64rm [[SLOT]],
+# CHECK-NEXT:   [[ONE:%[0-9]+]]:gr64_nosp = MOVSX64rr32 [[J]]
+# CHECK-NEXT:   LEA64r [[BASE]], 4, [[ONE]],
+
+# Divide the signed byte difference by the size of a 32-bit int.
+# CHECK:        [[LEFT:%[0-9]+]]:gr64 = MOV64rm [[SLOT]],
+# CHECK-NEXT:   [[RIGHT:%[0-9]+]]:gr64 = MOV64rm
+# CHECK-NEXT:   [[BYTES:%[0-9]+]]:gr64 = SUB64rr [[LEFT]], [[RIGHT]],
+# CHECK-NEXT:   [[DIFF:%[0-9]+]]:gr64 = SAR64ri [[BYTES]], 2
+# CHECK-NEXT:   COPY [[DIFF]].sub_32bit
+
+# Negate the widened index and store through the resulting address.
+# CHECK:        [[END:%[0-9]+]]:gr64 = MOV64rm
+# CHECK-NEXT:   [[K:%[0-9]+]]:gr32 = MOV32ri 1
+# CHECK-NEXT:   [[STEP:%[0-9]+]]:gr64_nosp = MOVSX64rr32 [[K]]
+# CHECK-NEXT:   [[NEG:%[0-9]+]]:gr64_nosp = NEG64r [[STEP]]
+# CHECK-NEXT:   [[X:%[0-9]+]]:gr64 = LEA64r [[END]], 4, [[NEG]],
+# CHECK-NEXT:   [[VALUE:%[0-9]+]]:gr32 = MOV32ri 43
+# CHECK-NEXT:   MOV32mr [[X]], 1, $noreg, 0, $noreg, [[VALUE]]

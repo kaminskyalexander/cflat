@@ -37,7 +37,7 @@ add_subdirectory(src/runtime runtime)
 # cflat binary
 add_executable(cflat src/main.cpp)
 target_link_libraries(cflat PRIVATE
-    cflat_lexer cflat_ast cflat_parser cflat_sema cflat_ir
+    cflat_lexer cflat_ast cflat_parser cflat_sema cflat_ir cflat_mir
 )
 
 # Correctness tests

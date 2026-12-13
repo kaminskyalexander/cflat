@@ -1,0 +1,16 @@
+# RUN: %cflat --emit-mir "%S/../ir/if_else.cf" | FileCheck "%s"
+
+# CHECK:        CMP32rr
+# CHECK-NEXT:   JCC_1 %bb.[[THEN:[0-9]+]], 12, implicit $eflags
+# CHECK-NEXT:   JMP_1 %bb.[[ELSE:[0-9]+]]
+# CHECK:        bb.[[THEN]]:
+# CHECK:        [[YES:%[0-9]+]]:gr32 = MOV32ri 42
+# CHECK-NEXT:   MOV32mr [[X:%[0-9]+]], 1, $noreg, 0, $noreg, [[YES]]
+# CHECK-NEXT:   JMP_1 %bb.[[MERGE:[0-9]+]]
+# CHECK:        bb.[[ELSE]]:
+# CHECK:        [[NO:%[0-9]+]]:gr32 = MOV32ri 0
+# CHECK-NEXT:   MOV32mr [[X]], 1, $noreg, 0, $noreg, [[NO]]
+# CHECK-NEXT:   JMP_1 %bb.[[MERGE]]
+# CHECK:        bb.[[MERGE]]:
+# CHECK:        [[RESULT:%[0-9]+]]:gr32 = MOV32rm [[X]],
+# CHECK-NEXT:   $eax = COPY [[RESULT]]

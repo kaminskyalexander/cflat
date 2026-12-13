@@ -6,6 +6,7 @@ add_executable(cflat-tblgen
     main.cpp
     emit_parser_tables.cpp
     emit_token_kinds.cpp
+    emit_x86.cpp
 )
 set_target_properties(cflat-tblgen PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}"

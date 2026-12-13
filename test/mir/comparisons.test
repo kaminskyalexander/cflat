@@ -1,0 +1,8 @@
+# RUN: %cflat --emit-mir "%S/../ir/comparisons.cf" | FileCheck "%s"
+
+# CHECK:        CMP32rr
+# CHECK-NEXT:   JCC_1 %bb.{{[0-9]+}}, 14, implicit $eflags
+# CHECK:        CMP32rr
+# CHECK-NEXT:   JCC_1 %bb.{{[0-9]+}}, 15, implicit $eflags
+# CHECK:        CMP32rr
+# CHECK-NEXT:   JCC_1 %bb.{{[0-9]+}}, 13, implicit $eflags

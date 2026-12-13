@@ -1,0 +1,13 @@
+# RUN: %cflat --emit-mir "%S/../ir/return_literal.cf" > "%t.mir"
+# RUN: FileCheck "%s" < "%t.mir"
+# RUN: %llc -start-after=finalize-isel -verify-machineinstrs "%t.mir" -o /dev/null
+
+# CHECK:        target triple = "x86_64-unknown-linux-gnu"
+# CHECK:        define i32 @main()
+# CHECK-NEXT:   entry:
+# CHECK-NEXT:       unreachable
+# CHECK:        name: main
+# CHECK:        bb.0.entry:
+# CHECK-NEXT:       [[VALUE:%[0-9]+]]:gr32 = MOV32ri 42
+# CHECK-NEXT:       $eax = COPY [[VALUE]]
+# CHECK-NEXT:       RET 0, $eax

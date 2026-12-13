@@ -1,0 +1,15 @@
+# RUN: %cflat --emit-mir "%S/../ir/ptr.cf" | FileCheck "%s"
+
+# Store the address of x directly in p.
+# CHECK:        [[X:%[0-9]+]]:gr64 = LEA64r %stack.0
+# CHECK:        [[P:%[0-9]+]]:gr64 = LEA64r %stack.1
+# CHECK-NEXT:   MOV64mr [[P]], 1, $noreg, 0, $noreg, [[X]]
+
+# Load the destination pointer first. Only the RHS emits a 32-bit load.
+# CHECK-NEXT:   [[DEST:%[0-9]+]]:gr64 = MOV64rm [[P]],
+# CHECK-NEXT:   [[SRC:%[0-9]+]]:gr64 = MOV64rm [[P]],
+# CHECK-NEXT:   [[OLD:%[0-9]+]]:gr32 = MOV32rm [[SRC]],
+# CHECK:        [[NEW:%[0-9]+]]:gr32 = ADD32rr [[OLD]],
+# CHECK-NEXT:   MOV32mr [[DEST]], 1, $noreg, 0, $noreg, [[NEW]]
+# CHECK-NEXT:   [[RESULT:%[0-9]+]]:gr32 = MOV32rm [[X]],
+# CHECK-NEXT:   $eax = COPY [[RESULT]]

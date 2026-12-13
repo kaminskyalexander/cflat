@@ -1,0 +1,11 @@
+# RUN: %cflat --emit-mir "%S/../ir/signed_arithmetic.cf" | FileCheck "%s"
+
+# CHECK:        NEG32r
+# CHECK:        $eax = COPY
+# CHECK-NEXT:   CDQ
+# CHECK-NEXT:   IDIV32r
+# CHECK-NEXT:   [[QUOTIENT:%[0-9]+]]:gr32 = COPY $eax
+# CHECK:        CDQ
+# CHECK-NEXT:   IDIV32r
+# CHECK-NEXT:   [[REMAINDER:%[0-9]+]]:gr32 = COPY $edx
+# CHECK-NEXT:   {{%[0-9]+}}:gr32 = SUB32rr [[QUOTIENT]], [[REMAINDER]]

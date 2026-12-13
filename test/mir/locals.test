@@ -1,0 +1,14 @@
+# RUN: %cflat --emit-mir "%S/../ir/locals.cf" | FileCheck "%s"
+
+# CHECK:        [[X:%[0-9]+]]:gr64 = LEA64r %stack.0
+# CHECK:        [[Y:%[0-9]+]]:gr64 = LEA64r %stack.1
+# CHECK-NEXT:   [[INIT:%[0-9]+]]:gr32 = MOV32rm [[X]],
+# CHECK:        [[DOUBLE:%[0-9]+]]:gr32 = IMUL32rr [[INIT]],
+# CHECK-NEXT:   MOV32mr [[Y]], 1, $noreg, 0, $noreg, [[DOUBLE]]
+
+# CHECK-NEXT:   [[LHS:%[0-9]+]]:gr32 = MOV32rm [[X]],
+# CHECK-NEXT:   [[RHS:%[0-9]+]]:gr32 = MOV32rm [[Y]],
+# CHECK-NEXT:   [[SUM:%[0-9]+]]:gr32 = ADD32rr [[LHS]], [[RHS]]
+# CHECK-NEXT:   MOV32mr [[X]], 1, $noreg, 0, $noreg, [[SUM]]
+# CHECK-NEXT:   [[RESULT:%[0-9]+]]:gr32 = MOV32rm [[X]],
+# CHECK-NEXT:   $eax = COPY [[RESULT]]
