@@ -1,0 +1,15 @@
+# RUN: %cflat --emit-mir "%S/../ir/recursion.cf" | FileCheck "%s"
+
+# CHECK-LABEL:  name: factorial
+# CHECK:        [[PREV:%[0-9]+]]:gr32 = SUB32rr
+# CHECK:        $edi = COPY [[PREV]]
+# CHECK-NEXT:   CALL64pcrel32 @factorial, csr_64
+# CHECK:        [[REC:%[0-9]+]]:gr32 = COPY $eax
+# CHECK-NEXT:   IMUL32rr {{%[0-9]+}}, [[REC]]
+
+# CHECK-LABEL:  name: main
+# CHECK:        [[FIVE:%[0-9]+]]:gr32 = MOV32ri 5
+# CHECK:        $edi = COPY [[FIVE]]
+# CHECK-NEXT:   CALL64pcrel32 @factorial, csr_64
+# CHECK:        [[RESULT:%[0-9]+]]:gr32 = COPY $eax
+# CHECK-NEXT:   $eax = COPY [[RESULT]]

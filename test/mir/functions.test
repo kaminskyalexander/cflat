@@ -1,0 +1,28 @@
+# RUN: %cflat --emit-mir "%S/../ir/functions.cf" | FileCheck "%s"
+
+# Store the difference back into the stack slot for a.
+# CHECK-LABEL:  name: subtract
+# CHECK:        liveins: $edi, $esi
+# CHECK:        [[A:%[0-9]+]]:gr64 = LEA64r %stack.0
+# CHECK:        [[DIFF:%[0-9]+]]:gr32 = SUB32rr
+# CHECK-NEXT:   MOV32mr [[A]], 1, $noreg, 0, $noreg, [[DIFF]]
+# CHECK-NEXT:   [[RESULT:%[0-9]+]]:gr32 = MOV32rm [[A]],
+# CHECK-NEXT:   $eax = COPY [[RESULT]]
+
+# CHECK-LABEL:  name: two
+# CHECK:        [[TWO:%[0-9]+]]:gr32 = MOV32ri 2
+# CHECK-NEXT:   $eax = COPY [[TWO]]
+
+# Emit both calls to subtract, with the call to two between them.
+# CHECK-LABEL:  name: main
+# CHECK:        CALL64pcrel32 @subtract, csr_64
+# CHECK:        [[X:%[0-9]+]]:gr32 = MOV32rm
+# CHECK-NEXT:   [[ARG:%[0-9]+]]:gr32 = MOV32rm
+# CHECK:        CALL64pcrel32 @two, csr_64
+# CHECK:        [[TWO:%[0-9]+]]:gr32 = COPY $eax
+# CHECK:        $edi = COPY [[ARG]]
+# CHECK-NEXT:   $esi = COPY [[TWO]]
+# CHECK-NEXT:   CALL64pcrel32 @subtract, csr_64
+# CHECK:        [[SUB:%[0-9]+]]:gr32 = COPY $eax
+# CHECK-NEXT:   [[SUM:%[0-9]+]]:gr32 = ADD32rr [[X]], [[SUB]]
+# CHECK-NEXT:   $eax = COPY [[SUM]]

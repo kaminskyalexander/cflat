@@ -27,9 +27,26 @@ def JMP_1       : Instruction;
 def RET         : Instruction;
 def COPY        : GenericInstruction;
 
+def ADJCALLSTACKDOWN64  : Instruction;
+def CALL64pcrel32       : Instruction;
+def ADJCALLSTACKUP64    : Instruction;
+
 def EAX         : Register;
 def RAX         : Register;
+def EDI         : Register;
+def ESI         : Register;
 def EDX         : Register;
+def ECX         : Register;
+def R8D         : Register;
+def R9D         : Register;
+def RDI         : Register;
+def RSI         : Register;
+def RDX         : Register;
+def RCX         : Register;
+def R8          : Register;
+def R9          : Register;
+def RSP         : Register;
+def SSP         : Register;
 def GR32        : RegisterClass;
 def GR64        : RegisterClass;
 def GR64_NOSP   : RegisterClass;

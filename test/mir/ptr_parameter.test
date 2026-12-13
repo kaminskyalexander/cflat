@@ -1,0 +1,19 @@
+# RUN: %cflat --emit-mir "%S/../ir/ptr_parameter.cf" | FileCheck "%s"
+
+# Store through p, then store the address of value in the slot for p.
+# CHECK-LABEL:  name: update
+# CHECK:        liveins: $rdi, $esi
+# CHECK:        [[P:%[0-9]+]]:gr64 = MOV64rm [[SLOT:%[0-9]+]],
+# CHECK-NEXT:   [[V:%[0-9]+]]:gr32 = MOV32rm [[ADDR:%[0-9]+]],
+# CHECK-NEXT:   MOV32mr [[P]], 1, $noreg, 0, $noreg, [[V]]
+# CHECK-NEXT:   MOV64mr [[SLOT]], 1, $noreg, 0, $noreg, [[ADDR]]
+# CHECK-NEXT:   [[LOCAL:%[0-9]+]]:gr64 = MOV64rm [[SLOT]],
+# CHECK-NEXT:   [[TWO:%[0-9]+]]:gr32 = MOV32ri 2
+# CHECK-NEXT:   MOV32mr [[LOCAL]], 1, $noreg, 0, $noreg, [[TWO]]
+
+# CHECK-LABEL:  name: main
+# CHECK:        [[X:%[0-9]+]]:gr64 = LEA64r %stack.0
+# CHECK:        [[VALUE:%[0-9]+]]:gr32 = MOV32ri 40
+# CHECK:        $rdi = COPY [[X]]
+# CHECK-NEXT:   $esi = COPY [[VALUE]]
+# CHECK-NEXT:   CALL64pcrel32 @update, csr_64

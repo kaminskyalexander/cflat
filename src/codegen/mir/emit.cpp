@@ -1,8 +1,8 @@
 #include "emit.h"
+#include "sysv.h"
 #include "x86.h"
 
 #include "ast/ast.h"
-
 #include "codegen/functions.h"
 #include "sema/sema.h"
 
@@ -17,6 +17,7 @@
 #include <llvm/CodeGen/MachineRegisterInfo.h>
 #include <llvm/CodeGen/TargetSubtargetInfo.h>
 #include <llvm/IR/BasicBlock.h>
+#include <llvm/IR/Function.h>
 #include <llvm/IR/Instructions.h>
 #include <llvm/IR/LLVMContext.h>
 #include <llvm/IR/Module.h>
@@ -25,6 +26,7 @@
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/TargetParser/Triple.h>
 
+#include <cstdint>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -65,13 +67,14 @@ ConditionCode conditionCode(ast::Comparison op, bool ptr) {
     llvm_unreachable("unknown comparison");
 }
 
-/// Append the four remaining operands for a base-only X86 address.
+/// Append the four remaining operands for an X86 base plus displacement.
 /// @pre The caller has already added the base register or frame index.
-void completeAddress(llvm::MachineInstrBuilder instruction) {
+void completeAddress(
+        llvm::MachineInstrBuilder instruction, std::int64_t displacement = 0) {
     instruction
         .addImm(1)  // Scale by 1
         .addReg(0)  // No index register
-        .addImm(0)  // No displacement
+        .addImm(displacement)
         .addReg(0); // No segment override
 }
 
@@ -80,11 +83,13 @@ public:
     FunctionEmitter(
             const ast::Program& program,
             const sema::Analysis& analysis,
+            llvm::ArrayRef<llvm::Function*> functions,
             llvm::MutableArrayRef<llvm::Register> values,
             const X86& x86,
             llvm::MachineFunction& function)
       : program(program),
         analysis(analysis),
+        functions(functions),
         values(values),
         x86(x86),
         function(function),
@@ -100,9 +105,16 @@ private:
         return analysis.expressions[id.idx].type;
     }
 
+    void emitParameters(const ast::Parameters& params);
+    llvm::Register emitCall(const ast::Call& call, llvm::Function& callee);
+    llvm::Register frameAddress(int frame);
     llvm::Register createSlot(ast::Type type);
     llvm::Register load(ast::Type type, llvm::Register address);
-    void store(ast::Type type, llvm::Register address, llvm::Register value);
+    void store(
+        ast::Type type,
+        llvm::Register address,
+        llvm::Register value,
+        std::int64_t displacement = 0);
     llvm::MachineBasicBlock* insertAfter(llvm::MachineBasicBlock* previous);
     void jump(llvm::MachineBasicBlock* destination);
     llvm::Error branch(
@@ -131,6 +143,9 @@ private:
     const ast::Program& program;
     const sema::Analysis& analysis;
 
+    /// FunctionId -> LLVM function declaration.
+    llvm::ArrayRef<llvm::Function*> functions;
+
     /// ExprId -> virtual register holding an rvalue or an lvalue's address.
     llvm::MutableArrayRef<llvm::Register> values;
 
@@ -140,6 +155,9 @@ private:
     /// emit() appends instructions to this block. Switching blocks changes
     /// where all subsequent helpers emit instructions.
     llvm::MachineBasicBlock* block;
+
+    /// ParameterId -> virtual register holding the parameter's stack address.
+    std::vector<llvm::Register> parameters;
 
     /// LocalId -> virtual register holding the local's stack address.
     std::vector<llvm::Register> locals;
@@ -159,6 +177,10 @@ llvm::Register FunctionEmitter::createSlot(ast::Type type) {
     const unsigned int size = (type == ast::Type::IntPtr) ? 8 : 4;
     const int frame = function.getFrameInfo().CreateStackObject(
         size, llvm::Align(size), /*isSpillSlot=*/false);
+    return frameAddress(frame);
+}
+
+llvm::Register FunctionEmitter::frameAddress(int frame) {
     llvm::Register address = temporary(x86.GR64);
     completeAddress(emit(x86.LEA64r).addDef(address).addFrameIndex(frame));
     return address;
@@ -173,10 +195,13 @@ llvm::Register FunctionEmitter::load(ast::Type type, llvm::Register address) {
 }
 
 void FunctionEmitter::store(
-        ast::Type type, llvm::Register address, llvm::Register value) {
+        ast::Type type,
+        llvm::Register address,
+        llvm::Register value,
+        std::int64_t displacement) {
     llvm::MachineInstrBuilder move =
         emit(type == ast::Type::IntPtr ? x86.MOV64mr : x86.MOV32mr);
-    completeAddress(move.addReg(address));
+    completeAddress(move.addReg(address), displacement);
     move.addReg(value);
 }
 
@@ -223,6 +248,85 @@ llvm::Register FunctionEmitter::emitPtrArithmetic(const ast::Binary& binary) {
     return result;
 }
 
+void FunctionEmitter::emitParameters(const ast::Parameters& params) {
+    // Copy incoming arguments from physical registers into
+    // virtual registers so LLVM can manage their lifetimes.
+    llvm::SmallVector<llvm::Register, sysv::registerCount> incoming;
+    for (const auto& [param, location] :
+            llvm::zip(params, sysv::argumentRegisters(x86))) {
+        const ast::Type type = param.type;
+        llvm::Register reg = location.forType(type);
+        llvm::Register value =
+            temporary((type == ast::Type::IntPtr) ? x86.GR64 : x86.GR32);
+        function.getRegInfo().addLiveIn(reg.asMCReg(), value);
+        block->addLiveIn(reg.asMCReg());
+        emit(x86.COPY).addDef(value).addReg(reg);
+        incoming.push_back(value);
+    }
+
+    for (const auto& [param, value] : llvm::zip(params, incoming)) {
+        llvm::Register address = createSlot(param.type);
+        store(param.type, address, value);
+        parameters.push_back(address);
+    }
+
+    const llvm::ArrayRef<ast::Parameter> stack =
+        sysv::stackArguments(llvm::ArrayRef(params));
+    for (const auto& [idx, param] : llvm::enumerate(stack)) {
+        // A stack argument already has its own writable copy.
+        const int frame = function.getFrameInfo().CreateFixedObject(
+            (param.type == ast::Type::IntPtr) ? 8 : 4,
+            idx * sysv::slotSize,
+            /*IsImmutable=*/false,
+            /*isAliased=*/true);
+        parameters.push_back(frameAddress(frame));
+    }
+}
+
+llvm::Register FunctionEmitter::emitCall(
+        const ast::Call& call, llvm::Function& callee) {
+    const ast::Arguments& args = call.arguments;
+    const llvm::ArrayRef<ast::ExprId> stack =
+        sysv::stackArguments(llvm::ArrayRef(args));
+    const std::size_t bytes = stack.size() * sysv::slotSize;
+    function.getFrameInfo().setHasCalls(true);
+    function.getFrameInfo().setAdjustsStack(true);
+    emit(x86.ADJCALLSTACKDOWN64).addImm(bytes).addImm(0).addImm(0);
+
+    // Stack arguments.
+    for (const auto& [idx, arg] : llvm::enumerate(stack)) {
+        store(type(arg), x86.RSP, values[arg.idx], idx * sysv::slotSize);
+    }
+
+    // Register arguments.
+    llvm::SmallVector<llvm::Register, sysv::registerCount> inputs;
+    for (const auto& [arg, location] :
+            llvm::zip(args, sysv::argumentRegisters(x86))) {
+        llvm::Register reg = location.forType(type(arg));
+        emit(x86.COPY).addDef(reg).addReg(values[arg.idx]);
+        inputs.push_back(reg);
+    }
+
+    // The register mask tells the allocator which values survive the call.
+    const llvm::TargetRegisterInfo& tri =
+        *function.getSubtarget().getRegisterInfo();
+    llvm::MachineInstrBuilder invoke = emit(x86.CALL64pcrel32);
+    invoke.addGlobalAddress(&callee);
+    invoke.addRegMask(
+        tri.getCallPreservedMask(function, callee.getCallingConv()));
+    // The call implicitly uses and defines these registers.
+    for (llvm::Register reg : inputs)
+        invoke.addUse(reg, llvm::RegState::Implicit);
+    invoke.addDef(x86.RSP, llvm::RegState::Implicit);
+    invoke.addDef(x86.SSP, llvm::RegState::Implicit);
+    invoke.addDef(x86.EAX, llvm::RegState::Implicit);
+    emit(x86.ADJCALLSTACKUP64).addImm(bytes).addImm(0);
+
+    llvm::Register result = temporary(x86.GR32);
+    emit(x86.COPY).addDef(result).addReg(x86.EAX);
+    return result;
+}
+
 llvm::Register FunctionEmitter::emitArithmetic(const ast::Binary& binary) {
     using enum ast::BinaryOperator;
     const llvm::Register lhs = values[binary.lhs.idx];
@@ -257,6 +361,9 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitNode(
         ast::ExprId id, const ast::Expr& expr) {
     if (std::holds_alternative<ast::Variable>(expr.data)) {
         const sema::Binding& binding = analysis.expressions[id.idx].binding;
+        if (const sema::ParameterId* param =
+                std::get_if<sema::ParameterId>(&binding))
+            return parameters[param->idx];
         return locals[std::get<sema::LocalId>(binding).idx];
     }
     if (const ast::LValueToRValue* read =
@@ -291,7 +398,14 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitNode(
         return emitArithmetic(*binary);
     }
 
-    return llvm::createStringError("unsupported MIR expression");
+    if (const ast::Call* call = std::get_if<ast::Call>(&expr.data)) {
+        const sema::Binding& binding = analysis.expressions[id.idx].binding;
+        if (const sema::FunctionId* callee =
+                std::get_if<sema::FunctionId>(&binding))
+            return emitCall(*call, *functions[callee->idx]);
+        return llvm::createStringError("unsupported MIR builtin");
+    }
+    llvm_unreachable("unknown expression");
 }
 
 llvm::Expected<llvm::Register> FunctionEmitter::emitExpr(ast::ExprId root) {
@@ -422,8 +536,7 @@ llvm::Error FunctionEmitter::emitStatement(const ast::Stmt& stmt) {
 }
 
 llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
-    if (!definition.parameters.empty())
-        return llvm::createStringError("unsupported MIR parameters");
+    emitParameters(definition.parameters);
 
     for (const ast::Decl& decl : definition.declarations) {
         llvm::Register address = createSlot(decl.type);
@@ -485,7 +598,8 @@ llvm::Error emit(
         llvm::BasicBlock& entry = function->getEntryBlock();
         body.push_back(body.CreateMachineBasicBlock(&entry));
 
-        FunctionEmitter emitter(program, analysis, values, *x86, body);
+        FunctionEmitter emitter(
+            program, analysis, functions, values, *x86, body);
         if (llvm::Error err = emitter.emitBody(program.functions[idx]))
             return err;
 

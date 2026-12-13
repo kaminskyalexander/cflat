@@ -33,6 +33,13 @@
 # NESTED-WHILE:         stdout:
 # NESTED-WHILE-NEXT:    exit:   6
 
+# RUN: %cflat "%S/../mir/stack_args.cf" | %llc -filetype=obj -o "%t.o"
+# RUN: %ld "%t.o" %libcflat -lc -o "%t"
+# RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=STACK-ARGS
+
+# STACK-ARGS:           stdout:
+# STACK-ARGS-NEXT:      exit:   72
+
 # RUN: %cflat "%S/../ir/ptr_null.cf" | %llc -filetype=obj -o "%t.o"
 # RUN: %ld "%t.o" %libcflat -lc -o "%t"
 # RUN: %run "%t" | FileCheck "%s" --match-full-lines --check-prefix=PTR-NULL

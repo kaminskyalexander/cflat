@@ -1,0 +1,25 @@
+// RUN: %cflat --emit-mir "%s" > "%t.mir"
+// RUN: %llc -run-pass=machineverifier "%t.mir" -o /dev/null
+// RUN: FileCheck "%s" < "%t.mir"
+
+int sum(int a, int b, int c, int d, int e, int f, int g, int* p, int i) {
+    g = g + i;
+    *p = a + b + c + d + e + f + g;
+    return *p;
+}
+
+int main() {
+    int x = 0;
+    return sum(1, 2, 3, 4, 5, 6, 7, &x, 8) + x;
+}
+
+// CHECK:       name: sum
+// CHECK:       liveins: $edi, $esi, $edx, $ecx, $r8d, $r9d
+// CHECK:       LEA64r %fixed-stack.
+// CHECK:       name: main
+// CHECK:       ADJCALLSTACKDOWN64 24,
+// CHECK:       MOV32mr $rsp, 1, $noreg, 0,
+// CHECK:       MOV64mr $rsp, 1, $noreg, 8,
+// CHECK:       MOV32mr $rsp, 1, $noreg, 16,
+// CHECK:       CALL64pcrel32 @sum, csr_64
+// CHECK-NEXT:  ADJCALLSTACKUP64 24,
