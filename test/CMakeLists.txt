@@ -36,7 +36,7 @@ foreach(suite IN ITEMS lexer parser sema ir mir)
 endforeach()
 
 if(integration_enabled)
-    foreach(backend IN ITEMS ir)
+    foreach(backend IN ITEMS ir mir)
         add_test(NAME lit.integration.${backend}
             COMMAND "${LIT_EXECUTABLE}" -sv --skip-test-time-recording
                     --param backend=${backend} "${lit_dir}/integration"

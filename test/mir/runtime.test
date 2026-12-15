@@ -1,0 +1,22 @@
+# RUN: %cflat --emit-mir "%S/../ir/runtime.cf" | FileCheck "%s"
+
+# The user function and the runtime wrapper have distinct symbols.
+# CHECK-LABEL:  name: .cflat_alloc
+# CHECK-LABEL:  name: main
+# CHECK:        CALL64pcrel32 @.cflat_alloc, csr_64
+# CHECK:        [[SIZE:%[0-9]+]]:gr32 = COPY $eax
+# CHECK:        $edi = COPY [[SIZE]]
+# CHECK-NEXT:   CALL64pcrel32 target-flags(x86-plt) @cflat_alloc, csr_64
+# CHECK-SAME:   implicit $edi,
+# CHECK-SAME:   implicit-def $rax
+# CHECK:        [[PTR:%[0-9]+]]:gr64 = COPY $rax
+# CHECK-NEXT:   MOV64mr {{.*}}, [[PTR]]
+# CHECK:        CALL64pcrel32 target-flags(x86-plt) @cflat_println, csr_64
+# CHECK-SAME:   implicit $edi,
+# CHECK-NOT:    implicit-def {{\$[er]ax}}
+# CHECK-NOT:    COPY {{\$[er]ax}}
+# CHECK:        CALL64pcrel32 target-flags(x86-plt) @free, csr_64
+# CHECK-SAME:   implicit $rdi,
+# CHECK-NOT:    implicit-def {{\$[er]ax}}
+# CHECK-NOT:    COPY {{\$[er]ax}}
+# CHECK:        RET 0, $eax

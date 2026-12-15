@@ -2,6 +2,9 @@ class Instruction;
 class GenericInstruction;
 class Register;
 class RegisterClass;
+class OperandFlag<string spelling> {
+  string Spelling = spelling;
+}
 
 def MOV32ri     : Instruction;
 def MOV64ri     : Instruction;
@@ -50,3 +53,5 @@ def SSP         : Register;
 def GR32        : RegisterClass;
 def GR64        : RegisterClass;
 def GR64_NOSP   : RegisterClass;
+
+def PLT : OperandFlag<"x86-plt">; // procedure linkage table

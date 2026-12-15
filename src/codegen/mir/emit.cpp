@@ -26,6 +26,7 @@
 #include <llvm/Target/TargetMachine.h>
 #include <llvm/TargetParser/Triple.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <memory>
@@ -189,8 +190,8 @@ llvm::Register FunctionEmitter::frameAddress(int frame) {
 llvm::Register FunctionEmitter::load(ast::Type type, llvm::Register address) {
     const bool ptr = type == ast::Type::IntPtr;
     llvm::Register value = temporary(ptr ? x86.GR64 : x86.GR32);
-    completeAddress(
-        emit(ptr ? x86.MOV64rm : x86.MOV32rm).addDef(value).addReg(address));
+    llvm::MachineInstrBuilder move = emit(ptr ? x86.MOV64rm : x86.MOV32rm);
+    completeAddress(move.addDef(value).addReg(address));
     return value;
 }
 
@@ -311,7 +312,8 @@ llvm::Register FunctionEmitter::emitCall(
     const llvm::TargetRegisterInfo& tri =
         *function.getSubtarget().getRegisterInfo();
     llvm::MachineInstrBuilder invoke = emit(x86.CALL64pcrel32);
-    invoke.addGlobalAddress(&callee);
+    const unsigned int flags = callee.isDeclaration() ? x86.PLT : 0;
+    invoke.addGlobalAddress(&callee, 0, flags);
     invoke.addRegMask(
         tri.getCallPreservedMask(function, callee.getCallingConv()));
     // The call implicitly uses and defines these registers.
@@ -319,11 +321,18 @@ llvm::Register FunctionEmitter::emitCall(
         invoke.addUse(reg, llvm::RegState::Implicit);
     invoke.addDef(x86.RSP, llvm::RegState::Implicit);
     invoke.addDef(x86.SSP, llvm::RegState::Implicit);
-    invoke.addDef(x86.EAX, llvm::RegState::Implicit);
+
+    const llvm::Type* returnType = callee.getReturnType();
+    const bool ptr = returnType->isPointerTy();
+    const llvm::Register output = ptr ? x86.RAX : x86.EAX;
+    if (!returnType->isVoidTy())
+        invoke.addDef(output, llvm::RegState::Implicit);
     emit(x86.ADJCALLSTACKUP64).addImm(bytes).addImm(0);
 
-    llvm::Register result = temporary(x86.GR32);
-    emit(x86.COPY).addDef(result).addReg(x86.EAX);
+    if (returnType->isVoidTy())
+        return llvm::Register();
+    llvm::Register result = temporary(ptr ? x86.GR64 : x86.GR32);
+    emit(x86.COPY).addDef(result).addReg(output);
     return result;
 }
 
@@ -364,7 +373,10 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitNode(
         if (const sema::ParameterId* param =
                 std::get_if<sema::ParameterId>(&binding))
             return parameters[param->idx];
-        return locals[std::get<sema::LocalId>(binding).idx];
+        if (const sema::LocalId* local = std::get_if<sema::LocalId>(&binding))
+            return locals[local->idx];
+        return llvm::createStringError(
+            "internal compiler error: missing variable binding");
     }
     if (const ast::LValueToRValue* read =
             std::get_if<ast::LValueToRValue>(&expr.data))
@@ -383,13 +395,20 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitNode(
     }
     if (const ast::Unary* unary = std::get_if<ast::Unary>(&expr.data)) {
         llvm::Register operand = values[unary->operand.idx];
+        using enum ast::UnaryOperator;
+        switch (unary->op) {
         // Address-of and dereference forward the address.
         // The LValueToRValue node inserted by sema triggers the load.
-        if (unary->op != ast::UnaryOperator::Negate)
+        case AddressOf:
+        case Dereference:
+        case Positive:
             return operand;
-        llvm::Register value = temporary(x86.GR32);
-        emit(x86.NEG32r).addDef(value).addReg(operand);
-        return value;
+        case Negate:
+            llvm::Register value = temporary(x86.GR32);
+            emit(x86.NEG32r).addDef(value).addReg(operand);
+            return value;
+        }
+        llvm_unreachable("unknown unary operator");
     }
     if (const ast::Binary* binary = std::get_if<ast::Binary>(&expr.data)) {
         if (type(binary->lhs) == ast::Type::IntPtr
@@ -403,7 +422,15 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitNode(
         if (const sema::FunctionId* callee =
                 std::get_if<sema::FunctionId>(&binding))
             return emitCall(*call, *functions[callee->idx]);
-        return llvm::createStringError("unsupported MIR builtin");
+        if (const sema::Builtin* builtin =
+                std::get_if<sema::Builtin>(&binding)) {
+            llvm::FunctionCallee callee = declareBuiltin(
+                *function.getFunction().getParent(), *builtin);
+            return emitCall(
+                *call, *llvm::cast<llvm::Function>(callee.getCallee()));
+        }
+        return llvm::createStringError(
+            "internal compiler error: missing call binding");
     }
     llvm_unreachable("unknown expression");
 }
@@ -423,7 +450,8 @@ llvm::Expected<llvm::Register> FunctionEmitter::emitExpr(ast::ExprId root) {
     return values[root.idx];
 }
 
-llvm::MachineBasicBlock* FunctionEmitter::insertAfter(llvm::MachineBasicBlock* previous) {
+llvm::MachineBasicBlock* FunctionEmitter::insertAfter(
+        llvm::MachineBasicBlock* previous) {
     llvm::MachineBasicBlock* next = function.CreateMachineBasicBlock();
     function.insert(std::next(previous->getIterator()), next);
     return next;
@@ -435,7 +463,9 @@ void FunctionEmitter::jump(llvm::MachineBasicBlock* destination) {
 }
 
 llvm::Error FunctionEmitter::branch(
-        const ast::Condition& condition, llvm::MachineBasicBlock* onTrue, llvm::MachineBasicBlock* onFalse) {
+        const ast::Condition& condition,
+        llvm::MachineBasicBlock* onTrue,
+        llvm::MachineBasicBlock* onFalse) {
     llvm::Expected<llvm::Register> lhs = emitExpr(condition.lhs);
     if (!lhs)
         return lhs.takeError();
@@ -565,14 +595,16 @@ llvm::Error emit(
         const ast::Program& program,
         const sema::Analysis& analysis,
         llvm::raw_ostream& out) {
-    auto target = createX86Target();
+    llvm::Expected<std::unique_ptr<llvm::TargetMachine>> target =
+        createX86Target();
     if (!target)
         return target.takeError();
 
+    llvm::TargetMachine& machine = **target;
     llvm::LLVMContext context;
     llvm::Module module("cflat", context);
-    module.setTargetTriple((*target)->getTargetTriple());
-    module.setDataLayout((*target)->createDataLayout());
+    module.setTargetTriple(machine.getTargetTriple());
+    module.setDataLayout(machine.createDataLayout());
 
     // MachineFunction requires an IR Function.
     // Its body is unused because we perform instruction selection
@@ -585,13 +617,13 @@ llvm::Error emit(
         new llvm::UnreachableInst(context, entry);
     }
 
-    llvm::Expected<X86> x86 =
-        X86::create(*(*target)->getSubtargetImpl(*functions.front()));
+    llvm::Expected<X86> x86 = X86::create(
+        *machine.getSubtargetImpl(*functions.front()));
     if (!x86)
         return x86.takeError();
 
     std::vector<llvm::Register> values(program.expressions.size());
-    llvm::MachineModuleInfo machines(target->get());
+    llvm::MachineModuleInfo machines(&machine);
     for (const auto& [idx, function] : llvm::enumerate(functions)) {
         llvm::MachineFunction& body =
             machines.getOrCreateMachineFunction(*function);
@@ -603,9 +635,12 @@ llvm::Error emit(
         if (llvm::Error err = emitter.emitBody(program.functions[idx]))
             return err;
 
-        if (!body.verify(nullptr, "cflat MIR", &llvm::errs(), false))
+        if (!body.verify(nullptr, "cflat MIR", &llvm::errs(),
+                         /*AbortOnError=*/false)) {
             return llvm::createStringError(
-                "internal compiler error: invalid machine function");
+                "internal compiler error: invalid MIR for '%s'",
+                program.functions[idx].name.spelling.c_str());
+        }
     }
 
     llvm::printMIR(out, module);

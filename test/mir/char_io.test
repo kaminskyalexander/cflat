@@ -1,0 +1,14 @@
+# RUN: %cflat --emit-mir "%S/../ir/char_io.cf" | FileCheck "%s"
+
+# CHECK-LABEL:  name: main
+# CHECK:        [[A:%[0-9]+]]:gr32 = MOV32ri 65
+# CHECK:        $edi = COPY [[A]]
+# CHECK-NEXT:   CALL64pcrel32 target-flags(x86-plt) @putchar, csr_64
+# CHECK:        CALL64pcrel32 target-flags(x86-plt) @getchar, csr_64
+# CHECK-SAME:   implicit-def $eax
+# CHECK:        [[BYTE:%[0-9]+]]:gr32 = COPY $eax
+# CHECK:        $edi = COPY [[BYTE]]
+# CHECK-NEXT:   CALL64pcrel32 target-flags(x86-plt) @putchar, csr_64
+# CHECK-SAME:   implicit-def $eax
+# CHECK:        [[RESULT:%[0-9]+]]:gr32 = COPY $eax
+# CHECK-NEXT:   $eax = COPY [[RESULT]]

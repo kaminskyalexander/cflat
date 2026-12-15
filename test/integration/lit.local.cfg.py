@@ -10,3 +10,14 @@ config.substitutions.extend([
     ("%libcflat", f'"{config.runtime}"'),
     ("%run", f'"{sys.executable}" "{runner}"'),
 ])
+
+backend = lit_config.params.get("backend", "ir")
+if backend == "mir":
+    options = "--emit-mir"
+    config.substitutions[0:0] = [
+        ("%cflat", f'"{config.cflat}" {options}'),
+        ("%llc", f'"{config.llc}" -x mir -start-after=finalize-isel '
+                 '-verify-machineinstrs'),
+    ]
+elif backend != "ir":
+    lit_config.fatal(f"unknown integration backend: {backend}")
