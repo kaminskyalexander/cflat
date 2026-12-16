@@ -1,0 +1,26 @@
+// RUN: %cflat --emit-mir -O "%s" > "%t.mir"
+// RUN: FileCheck "%s" < "%t.mir"
+// RUN: FileCheck "%s" --check-prefix=KEEP < "%t.mir"
+// RUN: %llc -start-after=finalize-isel -verify-machineinstrs "%t.mir" -o /dev/null
+
+int main() {
+    getchar() * 3;
+    if (1 - 2 < 0) {
+        println(42);
+    } else {
+        putchar(1);
+    }
+    while (2 == 3) {
+        putchar(2);
+    }
+    return 0;
+}
+
+// CHECK-NOT:   JCC_1
+// CHECK-NOT:   IMUL32rr
+// CHECK-NOT:   CALL64pcrel32 {{.*}}@putchar
+
+// KEEP:        body:
+// KEEP:        CALL64pcrel32 {{.*}}@getchar
+// KEEP:        CALL64pcrel32 {{.*}}@cflat_println
+// KEEP:        RET

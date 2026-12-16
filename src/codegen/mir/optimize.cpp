@@ -1,4 +1,5 @@
 #include "optimize.h"
+#include "opt/branch_folding.h"
 #include "opt/constant_folding.h"
 #include "opt/strength_reduction.h"
 
@@ -6,6 +7,7 @@
 #include <llvm/CodeGen/MachineModuleInfo.h>
 #include <llvm/CodeGen/MachinePassManager.h>
 #include <llvm/CodeGen/MachineRegisterInfo.h>
+#include <llvm/CodeGen/UnreachableBlockElim.h>
 #include <llvm/IR/PassInstrumentation.h>
 
 namespace cflat::codegen::mir {
@@ -19,6 +21,8 @@ llvm::Error optimize(
     llvm::MachineFunctionPassManager passes;
     passes.addPass(ConstantFolding(x86));
     passes.addPass(StrengthReduction(x86));
+    passes.addPass(BranchFolding(x86));
+    passes.addPass(llvm::UnreachableMachineBlockElimPass());
     passes.addPass(llvm::DeadMachineInstructionElimPass());
 
     for (llvm::Function* function : functions) {
