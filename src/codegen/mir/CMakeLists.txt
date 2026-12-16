@@ -8,6 +8,8 @@ cflat_tablegen("${x86_include}" -gen-x86 "${PROJECT_SOURCE_DIR}/data/x86.td")
 add_library(cflat_mir STATIC
     "${x86_include}"
     emit.cpp
+    opt/strength_reduction.cpp
+    optimize.cpp
     x86.cpp
 )
 target_include_directories(cflat_mir PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

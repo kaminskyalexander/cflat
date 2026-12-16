@@ -12,8 +12,8 @@ config.substitutions.extend([
 ])
 
 backend = lit_config.params.get("backend", "ir")
-if backend == "mir":
-    options = "--emit-mir"
+if backend in ("mir", "mir_opt"):
+    options = "--emit-mir -O" if backend == "mir_opt" else "--emit-mir"
     config.substitutions[0:0] = [
         ("%cflat", f'"{config.cflat}" {options}'),
         ("%llc", f'"{config.llc}" -x mir -start-after=finalize-isel '

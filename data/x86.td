@@ -20,6 +20,7 @@ def ADD32rr     : Instruction;
 def SUB32rr     : Instruction;
 def SUB64rr     : Instruction;
 def SAR64ri     : Instruction;
+def SHL32ri     : Instruction;
 def IMUL32rr    : Instruction;
 def CDQ         : Instruction;
 def IDIV32r     : Instruction;

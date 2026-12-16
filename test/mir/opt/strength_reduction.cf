@@ -1,0 +1,16 @@
+// RUN: %cflat --emit-mir -O "%s" > "%t.mir"
+// RUN: FileCheck "%s" < "%t.mir"
+// RUN: %llc -start-after=finalize-isel -verify-machineinstrs "%t.mir" -o /dev/null
+
+int scale(int x) {
+    return x * 8 + 2 * x + x * 3;
+}
+
+int main() {
+    return scale(getchar());
+}
+
+// CHECK-LABEL: name: scale
+// CHECK:       SHL32ri {{%[0-9]+}}, 3
+// CHECK:       SHL32ri {{%[0-9]+}}, 1
+// CHECK:       IMUL32rr

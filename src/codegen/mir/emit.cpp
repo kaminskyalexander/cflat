@@ -1,4 +1,5 @@
 #include "emit.h"
+#include "optimize.h"
 #include "sysv.h"
 #include "x86.h"
 
@@ -594,6 +595,7 @@ llvm::Error FunctionEmitter::emitBody(const ast::Function& definition) {
 llvm::Error emit(
         const ast::Program& program,
         const sema::Analysis& analysis,
+        bool optimizeMIR,
         llvm::raw_ostream& out) {
     llvm::Expected<std::unique_ptr<llvm::TargetMachine>> target =
         createX86Target();
@@ -641,6 +643,11 @@ llvm::Error emit(
                 "internal compiler error: invalid MIR for '%s'",
                 program.functions[idx].name.spelling.c_str());
         }
+    }
+
+    if (optimizeMIR) {
+        if (llvm::Error err = optimize(machines, functions, *x86))
+            return err;
     }
 
     llvm::printMIR(out, module);

@@ -49,6 +49,9 @@ int main(int argc, char* argv[]) {
     llvm::cl::opt<bool> emitMIR(
         "emit-mir", llvm::cl::desc("Print selected x86-64 Machine IR"),
         llvm::cl::cat(options));
+    llvm::cl::opt<bool> optimizeMIR(
+        "O", llvm::cl::desc("Optimize selected Machine IR (requires --emit-mir)"),
+        llvm::cl::cat(options));
     llvm::cl::opt<bool> checkOnly(
         "check", llvm::cl::desc("Stop after semantic analysis"),
         llvm::cl::cat(options));
@@ -56,6 +59,10 @@ int main(int argc, char* argv[]) {
     llvm::cl::ParseCommandLineOptions(argc, argv, "C Flat compiler\n");
 
     const std::string& path = sourcePath.getValue();
+    if (optimizeMIR && !emitMIR) {
+        llvm::WithColor::error() << "-O requires --emit-mir\n";
+        return 1;
+    }
     if (emitMIR && (dumpTokens || dumpAST || dumpCheckedAST || checkOnly)) {
         llvm::WithColor::error()
             << "--emit-mir cannot be combined with dump options or --check\n";
@@ -127,7 +134,7 @@ int main(int argc, char* argv[]) {
     llvm::ExitOnError exitOnError("cflat: ");
     if (emitMIR)
         exitOnError(cflat::codegen::mir::emit(
-            *program, *analysis, llvm::outs()));
+            *program, *analysis, optimizeMIR, llvm::outs()));
     else
         exitOnError(cflat::codegen::ir::emit(
             *program, *analysis, llvm::outs()));

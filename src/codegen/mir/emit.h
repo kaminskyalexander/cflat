@@ -11,6 +11,7 @@ namespace cflat::codegen::mir {
 llvm::Error emit(
     const ast::Program& program,
     const sema::Analysis& analysis,
+    bool optimizeMIR,
     llvm::raw_ostream& out);
 
 } // namespace cflat::codegen::mir
