@@ -1,4 +1,5 @@
 #include "optimize.h"
+#include "opt/constant_folding.h"
 #include "opt/strength_reduction.h"
 
 #include <llvm/CodeGen/DeadMachineInstructionElim.h>
@@ -16,6 +17,7 @@ llvm::Error optimize(
     llvm::MachineFunctionAnalysisManager analyses;
     analyses.registerPass([] { return llvm::PassInstrumentationAnalysis(); });
     llvm::MachineFunctionPassManager passes;
+    passes.addPass(ConstantFolding(x86));
     passes.addPass(StrengthReduction(x86));
     passes.addPass(llvm::DeadMachineInstructionElimPass());
 

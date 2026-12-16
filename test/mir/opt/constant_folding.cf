@@ -1,0 +1,26 @@
+// RUN: %cflat --emit-mir -O "%s" | FileCheck "%s"
+
+int quotient() {
+    return -7 / 3;
+}
+
+int remainder() {
+    return -7 % 3;
+}
+
+int main() {
+    return (2 + 3 * 4) * (7 - 4);
+}
+
+// CHECK-LABEL: name: quotient
+// CHECK:       bb.0.entry:
+// CHECK-NEXT:      [[Q:%[0-9]+]]:gr32 = MOV32ri -2
+// CHECK-NEXT:      $eax = COPY [[Q]]
+// CHECK-LABEL: name: remainder
+// CHECK:       bb.0.entry:
+// CHECK-NEXT:      [[R:%[0-9]+]]:gr32 = MOV32ri -1
+// CHECK-NEXT:      $eax = COPY [[R]]
+// CHECK-LABEL: name: main
+// CHECK:       bb.0.entry:
+// CHECK-NEXT:      [[N:%[0-9]+]]:gr32 = MOV32ri 42
+// CHECK-NEXT:      $eax = COPY [[N]]

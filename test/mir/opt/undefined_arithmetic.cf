@@ -1,0 +1,28 @@
+// RUN: %cflat --emit-mir -O "%s" | FileCheck "%s"
+
+int zero() {
+    return 1 / 0;
+}
+
+int overflow() {
+    return (-2147483647 - 1) % -1;
+}
+
+int product() {
+    return 100000 * 100000;
+}
+
+int main() {
+    return 2147483647 + 1;
+}
+
+// Do not fold undefined arithmetic.
+// CHECK-LABEL: name: zero
+// CHECK:       IDIV32r
+// CHECK-LABEL: name: overflow
+// CHECK:       MOV32ri -2147483648
+// CHECK:       IDIV32r
+// CHECK-LABEL: name: product
+// CHECK:       IMUL32rr
+// CHECK-LABEL: name: main
+// CHECK:       ADD32rr

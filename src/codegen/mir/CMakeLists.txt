@@ -8,6 +8,7 @@ cflat_tablegen("${x86_include}" -gen-x86 "${PROJECT_SOURCE_DIR}/data/x86.td")
 add_library(cflat_mir STATIC
     "${x86_include}"
     emit.cpp
+    opt/constant_folding.cpp
     opt/strength_reduction.cpp
     optimize.cpp
     x86.cpp
