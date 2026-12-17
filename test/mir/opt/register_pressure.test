@@ -1,0 +1,14 @@
+# RUN: %cflat --emit-mir -O "%S/../../integration/register_pressure.cf" > "%t.mir"
+# RUN: FileCheck "%s" --check-prefix=BEFORE < "%t.mir"
+# RUN: %llc -start-after=finalize-isel -stop-after=virtregrewriter \
+# RUN:   -verify-machineinstrs "%t.mir" -o - | FileCheck "%s" --check-prefix=AFTER
+
+# All sixteen values start in virtual registers.
+# BEFORE:           stack: []
+# BEFORE-COUNT-16:  :gr32 = COPY $eax
+
+# LLVM allocates physical registers and spills under pressure.
+# AFTER:            registers: []
+# AFTER:            type: spill-slot
+# AFTER:            MOV32mr %stack.
+# AFTER:            {{.*}}(load (s32) from %stack.

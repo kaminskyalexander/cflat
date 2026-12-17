@@ -10,6 +10,7 @@ add_library(cflat_mir STATIC
     emit.cpp
     opt/branch_folding.cpp
     opt/constant_folding.cpp
+    opt/promote_stack_slots.cpp
     opt/strength_reduction.cpp
     optimize.cpp
     x86.cpp

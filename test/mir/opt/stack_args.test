@@ -1,0 +1,9 @@
+# RUN: %cflat --emit-mir -O "%S/../stack_args.cf" | FileCheck "%s"
+
+# CHECK-LABEL:  name: sum
+# CHECK:        stack: []
+# CHECK:        MOV32rm %fixed-stack.
+# CHECK:        MOV64rm %fixed-stack.
+# CHECK:        MOV32rm %fixed-stack.
+# CHECK-NOT:    IMPLICIT_DEF
+# CHECK:        RET

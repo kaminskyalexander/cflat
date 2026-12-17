@@ -1,0 +1,38 @@
+// RUN: %cflat --emit-mir -O "%s" > "%t.mir"
+// RUN: FileCheck "%s" < "%t.mir"
+// RUN: %llc -start-after=finalize-isel -verify-machineinstrs "%t.mir" -o /dev/null
+
+int choose(int a, int b) {
+    int x = a;
+    if (a < b) {
+        x = b;
+    }
+    while (x > 0) {
+        x = x - 1;
+    }
+    return x;
+}
+
+int update(int* addr) {
+    *addr = 42;
+    return 0;
+}
+
+int main() {
+    int x = choose(1, 2);
+    update(&x);
+    return x;
+}
+
+// CHECK-LABEL: name: choose
+// CHECK:       stack: []
+// CHECK:       [[JOIN:%[0-9]+]]:gr32 = PHI
+// CHECK:       [[X:%[0-9]+]]:gr32 = PHI [[JOIN]],
+// CHECK:       SUB32rr [[X]],
+// CHECK:       $eax = COPY [[X]]
+
+// CHECK-LABEL: name: main
+// CHECK:       [[ADDR:%[0-9]+]]:gr64 = LEA64r %stack.
+// CHECK:       $rdi = COPY [[ADDR]]
+// CHECK:       CALL64pcrel32 @update
+// CHECK:       MOV32rm [[ADDR]],
