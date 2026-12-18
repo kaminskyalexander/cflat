@@ -1,0 +1,25 @@
+// RUN: %cflat --emit-mir -O "%s" | FileCheck "%s"
+
+int identity(int x) {
+    return (0 + x * 1) - 0;
+}
+
+int negate(int x) {
+    return 0 - x;
+}
+
+int main() {
+    return getchar() * 0;
+}
+
+// CHECK-LABEL: name: identity
+// CHECK:       [[X:%[0-9]+]]:gr32 = COPY $edi
+// CHECK-NEXT:  $eax = COPY [[X]]
+// CHECK-LABEL: name: negate
+// CHECK:       SUB32rr
+
+// The call must still consume a byte.
+// CHECK-LABEL: name: main
+// CHECK:       CALL64pcrel32 {{.*}}@getchar
+// CHECK:       [[ZERO:%[0-9]+]]:gr32 = MOV32ri 0
+// CHECK-NEXT:  $eax = COPY [[ZERO]]

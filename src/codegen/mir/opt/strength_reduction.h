@@ -2,6 +2,8 @@
 
 #include <llvm/CodeGen/MachinePassManager.h>
 
+#include <cstdint>
+
 namespace cflat::codegen::mir {
 
 struct X86;
@@ -17,7 +19,15 @@ public:
         llvm::MachineFunctionAnalysisManager&);
 
 private:
-    bool reduceMultiply(llvm::MachineInstr& instr) const;
+    bool reduce(llvm::MachineInstr& instr) const;
+    bool reduceAdditionSubtraction(
+        llvm::MachineInstr& instr,
+        unsigned int idx,
+        std::int32_t imm) const;
+    bool reduceMultiply(
+        llvm::MachineInstr& instr,
+        unsigned int idx,
+        std::int32_t factor) const;
 
     const X86& x86;
 };
