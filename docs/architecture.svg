@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="1700" viewBox="0 0 960 1700" role="img" aria-labelledby="title description">
+  <title id="title">How cflat compiles main.cf</title>
+  <desc id="description">
+    Three build-time TableGen invocations supply the lexer, SLR(1) parser and x86-64
+    backend. Compilation flows down from source to tokens, AST and checked AST.
+    Both backends use the checked AST. Optional MIR passes simplify the
+    multiplication to 42. llc produces an object file and ld links the
+    executable, which exits with status 42.
+  </desc>
+  <defs>
+    <style>
+      text { font: 17px Arial, Helvetica, sans-serif; fill: #f0f0f0 }
+      .code, .cmd, .file { font-family: Consolas, "Liberation Mono", monospace }
+      .code { font-size: 15px; fill: #e1e1e1 }
+      .cmd { font-size: 15px; fill: #c4c4c4 }
+      .file { font-size: 16px }
+      .ref { font: 14px Consolas, "Liberation Mono", monospace; fill: #b0bcc5 }
+      .muted { font-size: 16px; fill: #aaa }
+      .legend { paint-order: stroke; stroke: #121212; stroke-width: 9; stroke-linejoin: round }
+      .small { font-size: 15px; fill: #d2d2d2 }
+      .box { fill: #202020; stroke: #737373 }
+      .panel { fill: #191919; stroke: #555 }
+      .build .cmd, .build .file { font-size: 14px }
+      .build .small { font-size: 14px }
+      .build .ref { font-size: 13px }
+      .branch { fill: none; stroke: #c1c1c1; stroke-width: 1.6 }
+      .rule { stroke: #464646 }
+      .flow, .feed { stroke: #c1c1c1; stroke-width: 1.6; fill: none; marker-end: url(#arrow) }
+      .feed { stroke: #adc5d5; stroke-dasharray: 5 4; marker-end: url(#input) }
+      .generated { fill: #bcd4e4 }
+      .keyword { fill: #d4c3e2 }
+      .literal { fill: #e6c9aa }
+      .focus { fill: #bfead9; font-weight: bold }
+      .highlight { fill: #294138 }
+    </style>
+    <marker id="arrow" markerWidth="6" markerHeight="7" refX="5" refY="3.5" orient="auto">
+      <path fill="#c1c1c1" d="M0 0 6 3.5 0 7Z"/>
+    </marker>
+    <marker id="input" markerWidth="6" markerHeight="7" refX="5" refY="3.5" orient="auto">
+      <path fill="#adc5d5" d="M0 0 6 3.5 0 7Z"/>
+    </marker>
+    <g id="document">
+      <path fill="#24292c" stroke="#8596a1" d="M0 0H164L180 16V42H0Z"/>
+      <path fill="#3b454c" stroke="#8596a1" d="M164 0V16H180"/>
+    </g>
+  </defs>
+  <rect width="960" height="1700" rx="10" fill="#121212"/>
+
+  <!-- Frontend -->
+  <g>
+    <rect class="box" x="28" y="36" width="498" height="138" rx="7"/>
+    <text class="legend file" x="50" y="41">main.cf</text>
+    <text class="code" x="52" y="79" xml:space="preserve"><tspan class="keyword">int</tspan> main() {
+      <tspan x="52" dy="22">    <tspan class="keyword">int</tspan> x = <tspan class="literal">6</tspan>;</tspan>
+      <tspan x="52" dy="22">    <tspan class="keyword">return</tspan> x <tspan class="focus">*</tspan> <tspan class="literal">7</tspan>;</tspan>
+      <tspan x="52" dy="22">}</tspan></text>
+  </g>
+  <path class="branch" d="M246 174V198"/>
+  <text x="246" y="220" text-anchor="middle">Lexer</text>
+  <path class="flow" d="M246 230V250"/>
+  <text class="ref" x="286" y="219">src/lexer/lexer.cpp</text>
+  <g>
+    <rect class="box" x="28" y="254" width="498" height="123" rx="7"/>
+    <text class="legend" x="50" y="259">Tokens</text>
+    <text class="cmd legend" x="504" y="259" text-anchor="end">--dump-tokens</text>
+    <text class="code" x="52" y="295" xml:space="preserve">Int Identifier main LParen RParen LBrace
+      <tspan x="52" dy="22">Int Identifier x Assign Number 6 Semi</tspan>
+      <tspan x="52" dy="22">Return Identifier x <tspan class="focus">Star</tspan> Number 7 Semi RBrace End</tspan></text>
+  </g>
+  <path class="branch" d="M246 377V406"/>
+  <text x="246" y="428" text-anchor="middle">SLR(1) parser</text>
+  <path class="flow" d="M246 443V463"/>
+  <text class="ref" x="316" y="427">src/parser/parser.cpp</text>
+  <g>
+    <rect class="box" x="28" y="472" width="498" height="141" rx="7"/>
+    <text class="legend" x="50" y="477">AST</text>
+    <text class="cmd legend" x="504" y="477" text-anchor="end">--dump-ast</text>
+    <text class="code" x="52" y="517" xml:space="preserve">Return
+      <tspan x="52" dy="22">  <tspan class="focus">Multiply</tspan></tspan>
+      <tspan x="52" dy="22">    Variable x</tspan>
+      <tspan x="52" dy="22">    Number 7</tspan></text>
+  </g>
+  <path class="branch" d="M246 613V642"/>
+  <text x="246" y="664" text-anchor="middle">Semantic analysis</text>
+  <path class="flow" d="M246 679V699"/>
+  <text class="ref" x="334" y="663">src/sema/sema.cpp</text>
+  <g>
+    <rect class="box" x="28" y="708" width="498" height="150" rx="7"/>
+    <text class="legend" x="50" y="713">Checked AST</text>
+    <text class="cmd legend" x="504" y="713" text-anchor="end">--dump-checked-ast</text>
+    <rect class="highlight" x="82" y="775" width="138" height="22" rx="3"/>
+    <text class="code" x="52" y="746" xml:space="preserve">Return
+      <tspan x="52" dy="22">  <tspan class="focus">Multiply</tspan></tspan>
+      <tspan x="52" dy="22">    <tspan class="focus">LValueToRValue</tspan></tspan>
+      <tspan x="52" dy="22">      Variable x</tspan>
+      <tspan x="52" dy="22">    Number 7</tspan></text>
+  </g>
+
+  <!-- TableGen inputs and generated files -->
+  <g class="build" text-anchor="middle">
+    <rect class="panel" x="584" y="36" width="348" height="822" rx="9"/>
+    <text class="muted legend" x="652" y="41">At build time</text>
+    <text class="ref legend" x="838" y="41">tools/cflat-tblgen/</text>
+
+    <use href="#document" x="668" y="66"/>
+    <text class="file generated" x="755" y="92">data/cflat.td</text>
+    <path class="flow" d="M758 108V134"/>
+    <path class="flow" d="M848 87H914V253H758V277"/>
+    <text class="cmd" x="758" y="155">cflat-tblgen --gen-token-kinds</text>
+    <path class="flow" d="M758 165V192"/>
+    <text class="file generated" x="758" y="219">token_kinds.generated.inc</text>
+    <path class="feed" d="M635 214H462"/>
+
+    <text class="cmd" x="758" y="301">cflat-tblgen --gen-parser-tables</text>
+    <path class="flow" d="M758 313V329H678V351"/>
+    <path class="flow" d="M758 329H838V351"/>
+    <rect class="box" x="604" y="354" width="148" height="76" rx="5"/>
+    <rect class="box" x="764" y="354" width="148" height="76" rx="5"/>
+    <text class="small" x="678" y="378">Nullable, FIRST</text>
+    <text class="small" x="678" y="397">and FOLLOW</text>
+    <text class="ref" x="678" y="419">grammar.cpp</text>
+    <text class="small" x="838" y="378">LR(0) states</text>
+    <text class="small" x="838" y="397">Closure and goto</text>
+    <text class="ref" x="838" y="419">lr0.cpp</text>
+    <path class="flow" d="M678 430V450H758V472"/>
+    <path class="branch" d="M838 430V450H758"/>
+    <text class="small" x="758" y="494">SLR(1) ACTION and GOTO tables</text>
+    <text class="ref" x="758" y="515">tools/cflat-tblgen/slr1.cpp</text>
+    <path class="flow" d="M758 526V547"/>
+    <text class="file generated" x="758" y="570">parser_tables.generated.inc</text>
+    <path class="feed" d="M628 565H555V422H508"/>
+
+    <path class="rule" d="M606 597H910"/>
+    <use href="#document" x="668" y="624"/>
+    <text class="file generated" x="755" y="650">data/x86.td</text>
+    <path class="flow" d="M758 666V691"/>
+    <text class="cmd" x="758" y="713">cflat-tblgen --gen-x86</text>
+    <text class="small" x="758" y="742">Generate bindings for instructions,</text>
+    <text class="small" x="758" y="761">registers, register classes and flags</text>
+    <text class="ref" x="758" y="782">tools/cflat-tblgen/emit_x86.cpp</text>
+    <path class="flow" d="M758 794V811"/>
+    <text class="file generated" x="758" y="835">x86.generated.inc</text>
+    <path class="feed" d="M758 846V919"/>
+  </g>
+
+  <!-- Both backends consume the checked AST. -->
+  <path class="flow" d="M246 858V919"/>
+  <path class="flow" d="M246 888H676V919"/>
+  <circle cx="246" cy="888" r="3" fill="#c1c1c1"/>
+  <g text-anchor="middle">
+    <text x="246" y="944">LLVM IR generation</text>
+    <text class="ref" x="246" y="969">src/codegen/ir/emit.cpp</text>
+    <text x="714" y="944">x86-64 instruction selection</text>
+    <text class="ref" x="714" y="969">src/codegen/mir/emit.cpp</text>
+  </g>
+  <g>
+    <rect class="box" x="28" y="1004" width="436" height="232" rx="7"/>
+    <text class="legend" x="50" y="1009">LLVM IR (.ll)</text>
+    <text class="cmd legend" x="442" y="1009" text-anchor="end">default</text>
+    <rect class="highlight" x="64" y="1113" width="282" height="43" rx="3"/>
+    <text class="code" x="52" y="1044" xml:space="preserve"><tspan class="keyword">define</tspan> i32 @main() {
+      <tspan x="52" dy="21">entry:</tspan>
+      <tspan x="52" dy="21">  %x = alloca i32, align 4</tspan>
+      <tspan x="52" dy="21">  store i32 6, ptr %x, align 4</tspan>
+      <tspan x="52" dy="21">  %0 = <tspan class="focus">load</tspan> i32, ptr %x, align 4</tspan>
+      <tspan x="52" dy="21">  %1 = <tspan class="focus">mul nsw</tspan> i32 %0, 7</tspan>
+      <tspan x="52" dy="21">  ret i32 %1</tspan>
+      <tspan x="52" dy="21">}</tspan></text>
+  </g>
+  <g>
+    <rect class="box" x="496" y="1004" width="436" height="232" rx="7"/>
+    <text class="legend" x="518" y="1009">Machine IR (.mir)</text>
+    <text class="cmd legend" x="910" y="1009" text-anchor="end">--emit-mir</text>
+    <rect class="highlight" x="532" y="1113" width="233" height="22" rx="3"/>
+    <rect class="highlight" x="532" y="1155" width="282" height="22" rx="3"/>
+    <text class="code" x="520" y="1044" xml:space="preserve">bb.0.entry:
+      <tspan x="520" dy="21">  %0:gr64 = LEA64r %stack.0, ...</tspan>
+      <tspan x="520" dy="21">  %1:gr32 = MOV92ri 6</tspan>
+      <tspan x="520" dy="21">  MOV92mr %0, ..., %1</tspan>
+      <tspan x="520" dy="21">  %2:gr32 = <tspan class="focus">MOV92rm</tspan> %0, ...</tspan>
+      <tspan x="520" dy="21">  %3:gr32 = MOV92ri 7</tspan>
+      <tspan x="520" dy="21">  %4:gr32 = <tspan class="focus">IMUL32rr %2, %3</tspan>, ...</tspan>
+      <tspan x="520" dy="21">  $eax = COPY %4</tspan>
+      <tspan x="520" dy="21">  RET 0, $eax</tspan></text>
+  </g>
+
+  <!-- MIR can go directly to llc or through the optional passes. -->
+  <path class="flow" d="M714 1236V1264H428V1291"/>
+  <path class="flow" d="M714 1264H916V1531H830"/>
+  <circle cx="714" cy="1264" r="3" fill="#c1c1c1"/>
+  <g>
+    <rect class="panel" x="202" y="1294" width="356" height="198" rx="7"/>
+    <text class="legend" x="224" y="1299">Optional MIR passes</text>
+    <text class="cmd legend" x="536" y="1299" text-anchor="end">-O</text>
+    <text class="ref" x="224" y="1327">src/codegen/mir/optimize.cpp</text>
+    <text class="small focus" x="224" y="1356">1. Stack slot promotion</text>
+    <text class="small focus" x="224" y="1379">2. Constant folding</text>
+    <text class="small" x="224" y="1402">3. Strength reduction</text>
+    <text class="small" x="224" y="1425">4. Branch folding</text>
+    <text class="small" x="224" y="1448">5. Unreachable block elimination (LLVM)</text>
+    <text class="small" x="224" y="1471">6. Dead instruction elimination (LLVM)</text>
+  </g>
+  <path class="flow" d="M558 1393H596"/>
+  <g>
+    <rect class="box" x="600" y="1294" width="288" height="198" rx="7"/>
+    <text class="legend" x="616" y="1299">Optimized MIR</text>
+    <text class="cmd legend" x="872" y="1299" text-anchor="end">--emit-mir -O</text>
+    <rect class="highlight" x="636" y="1370" width="192" height="22" rx="3"/>
+    <text class="code" x="624" y="1361" xml:space="preserve">bb.0.entry:
+      <tspan x="624" dy="24">  %4:gr32 = <tspan class="focus">MOV92ri 42</tspan></tspan>
+      <tspan x="624" dy="24">  $eax = COPY %4</tspan>
+      <tspan x="624" dy="24">  RET 0, $eax</tspan></text>
+  </g>
+
+  <!-- External tools on x86-64 Linux -->
+  <path class="flow" d="M118 1236V1512"/>
+  <path class="flow" d="M744 1492V1512"/>
+  <g text-anchor="middle">
+    <text class="cmd" x="118" y="1536">llc -filetype=obj</text>
+    <text class="cmd" x="612" y="1536">llc -start-after=finalize-isel -filetype=obj</text>
+    <path class="branch" d="M612 1550V1570H118"/>
+    <path class="flow" d="M118 1550V1601"/>
+    <use href="#document" x="28" y="1604"/>
+    <text class="file generated" x="118" y="1631">main.o</text>
+    <text class="small" x="118" y="1674">Object file</text>
+    <path class="flow" d="M208 1625H438"/>
+    <text class="file" x="325" y="1611">ld</text>
+    <text class="small" x="325" y="1652">Link runtime and libc</text>
+    <use href="#document" x="442" y="1604"/>
+    <text class="file generated" x="532" y="1631">a.out</text>
+    <text class="small" x="532" y="1674">Executable</text>
+    <path class="flow" d="M622 1625H728"/>
+    <text x="677" y="1611">Run</text>
+  </g>
+  <rect class="box" x="732" y="1581" width="200" height="91" rx="7"/>
+  <text class="legend" x="754" y="1586">Shell</text>
+  <text class="file" x="756" y="1611">$ ./a.out</text>
+  <text class="file" x="756" y="1633">$ echo $?</text>
+  <text class="file focus" x="756" y="1655">42</text>
+</svg>
